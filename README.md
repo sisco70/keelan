@@ -1,6 +1,6 @@
 # KeeSync
 
-[![Release](https://img.shields.io/github/v/release/sisco70/keesync?include_prereleases)](https://github.com/sisco70/keesync/releases)
+[![Version](https://img.shields.io/github/v/tag/sisco70/keesync?label=version&color=2e7d32)](https://github.com/sisco70/keesync/releases)
 [![Go](https://img.shields.io/badge/Go-1.24%2B-00ADD8?logo=go&logoColor=white)](https://go.dev/)
 [![Android](https://img.shields.io/badge/Android-14%2B-3DDC84?logo=android&logoColor=white)](https://developer.android.com/)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
@@ -17,26 +17,37 @@ Fast, battery-efficient, local-network synchronization for **KeePass (`.kdbx`)**
 
 ## At a Glance
 
-```text
-┌─────────────────────────────────────────────────────────────────────────┐
-│                          LOCAL NETWORK (LAN)                            │
-│                                                                         │
-│   ┌────────────────────────┐      TLS 1.3 + Certificate Pinning         │
-│   │  keesync-server        │◄───────────────────────────────────────┐   │
-│   │  (Docker / Proxmox LXC │      REST v1 + Atomic CAS (SHA-256)    │   │
-│   │   / Synology / Linux)  │◄─────────────────────────┐             │   │
-│   │  • /data/users/<user>/ │                          │             │   │
-│   │  • history/ & conflicts│                          │             │   │
-│   └────────────────────────┘                          │             │   │
-│                                                       │             │   │
-│   ┌───────────────────────────────┐    ┌──────────────┴──────────┐  │   │
-│   │  Android 14–16 (Kotlin)       │    │ Ubuntu 24+ / macOS 26+  │  │   │
-│   │  • Custom DocumentsProvider   │    │ • keesync silent daemon │  │   │
-│   │    └─► KeePassDX (stable URI) │    │   (systemd / launchd)   │  │   │
-│   │  • Multi-DB + Import/Export   │    │ • keesync-ui native GUI │  │   │
-│   │  • Compact QR & Short PIN     │    │   (Wails v2 WebView)    │  │   │
-│   └───────────────────────────────┘    └─────────────────────────┘  │   │
-└─────────────────────────────────────────────────────────────────────────┘
+```mermaid
+flowchart TB
+    subgraph LAN["Local Network (LAN Only • TLS 1.3 + Certificate Pinning)"]
+        direction TB
+        SRV["keesync-server\nDocker / Synology / Proxmox LXC\nMulti-user • Atomic CAS • history/ • conflicts/"]
+
+        subgraph MOB["Android 14–16 (Kotlin)"]
+            AND["KeeSync App\nCustom DocumentsProvider (SAF)\nZero battery outside Wi-Fi"]
+            KDX["KeePassDX\nPermanent URI: db.kdbx"]
+            AND <-->|"SAF atomic staging"| KDX
+        end
+
+        subgraph DESK["Ubuntu 24+ & macOS 26+ (Go + Wails v2)"]
+            DMN["keesync Daemon + keesync-ui\nsystemd --user / launchd\nMulti-DB • keepassxc-cli merge"]
+            KXC["KeePassXC\nLocal .kdbx files"]
+            DMN <-->|"Atomic file sync"| KXC
+        end
+
+        SRV <-->|"HTTPS v1 (If-Match SHA-256)"| AND
+        SRV <-->|"HTTPS v1 (If-Match SHA-256)"| DMN
+    end
+
+    classDef server fill:#1b5e20,stroke:#6cac4d,stroke-width:2px,color:#ffffff,font-weight:bold
+    classDef client fill:#1e3a5f,stroke:#64b5f6,stroke-width:1.5px,color:#ffffff
+    classDef keepass fill:#263238,stroke:#81c784,stroke-width:1.5px,color:#e8f5e9
+    classDef lanbox fill:transparent,stroke:#4caf50,stroke-width:1.5px,stroke-dasharray:5 5
+
+    class SRV server
+    class AND,DMN client
+    class KDX,KXC keepass
+    class LAN lanbox
 ```
 
 ---

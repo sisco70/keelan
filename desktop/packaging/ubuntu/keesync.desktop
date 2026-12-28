@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=KeeSync
+Comment=Local-network KeePass database sync
+Exec=/usr/bin/keesync-ui
+Icon=keesync
+Terminal=false
+Type=Application
+Categories=Utility;Security;
+StartupWMClass=keesync-ui

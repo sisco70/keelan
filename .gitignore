@@ -1,0 +1,24 @@
+# Build outputs
+server/dist/
+desktop/packaging/ubuntu/dist/
+desktop/packaging/macos/dist/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+
+# Environment & secrets
+.env
+*.kdbx
+*.jks
+*.keystore
+*.crt
+*.key
+pair-qr*.png
+
+# IDE & OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
+*~

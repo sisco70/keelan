@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KeeSync</title>
+  <style>
+    :root {
+      --bg: #f6f7f6;
+      --surface: #ffffff;
+      --surface-var: #ecefed;
+      --border: #d8ddd9;
+      --fg: #181c1a;
+      --muted: #5f6963;
+      --primary: #2e7d32;
+      --on-primary: #ffffff;
+      --primary-container: #dcedc8;
+      --on-primary-container: #1b5e20;
+      --brand: #2e7d32;
+      --error: #c62828;
+      --error-bg: #ffebee;
+      --warn: #ef6c00;
+      --warn-bg: #fff3e0;
+      --ok: #2e7d32;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #111413;
+        --surface: #1a1f1d;
+        --surface-var: #242b28;
+        --border: #323b37;
+        --fg: #edf1ee;
+        --muted: #9aa69f;
+        --primary: #66bb6a;
+        --on-primary: #0b2c12;
+        --primary-container: #1f4428;
+        --on-primary-container: #c8e6c9;
+        --brand: #6cac4d;
+        --error: #ef9a9a;
+        --error-bg: #461c1c;
+        --warn: #ffb74d;
+        --warn-bg: #3d2a12;
+        --ok: #81c784;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Ubuntu, sans-serif;
+      font-size: 14px;
+      user-select: none;
+    }
+    .topbar {
+      position: sticky; top: 0; z-index: 10;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 18px;
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand {
+      font-family: "Noto Sans", "Roboto", "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 21px;
+      font-weight: 700;
+      color: var(--brand);
+      letter-spacing: -0.4px;
+    }
+    .container { padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+    .btn {
+      border: none; border-radius: 999px; cursor: pointer;
+      padding: 9px 16px; font-size: 13px; font-weight: 600;
+      transition: opacity .15s;
+    }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: var(--on-primary); }
+    .btn-tonal { background: var(--primary-container); color: var(--on-primary-container); }
+    .btn-text { background: transparent; color: var(--muted); padding: 6px 10px; border-radius: 8px; }
+    .btn-text:hover { background: var(--surface-var); color: var(--fg); }
+    .btn-full { width: 100%; }
+
+    .server-card {
+      border-radius: 18px;
+      padding: 16px;
+      background: color-mix(in srgb, var(--primary-container) 35%, var(--surface));
+      border: 1.5px solid color-mix(in srgb, var(--primary) 50%, transparent);
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .server-card.unreachable {
+      background: color-mix(in srgb, var(--error-bg) 55%, var(--surface));
+      border-color: color-mix(in srgb, var(--error) 65%, transparent);
+    }
+    .row-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .row-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+    .kicker { font-size: 11px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase; color: var(--primary); }
+    .title { font-size: 15px; font-weight: 600; }
+    .muted { font-size: 12px; color: var(--muted); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+    .divider { height: 1px; background: var(--border); opacity: 0.65; }
+
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 600;
+      background: var(--surface); border: 1px solid var(--border); cursor: pointer;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; }
+    .dot-ok { background: #4caf50; }
+    .dot-err {
+      width: 14px; height: 14px; background: #e53935; color: #fff;
+      display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 800;
+    }
+    .pill-ok { color: var(--ok); }
+    .pill-err { color: var(--error); }
+    .pill-warn { background: var(--warn-bg); color: var(--warn); border: none; }
+    .pill-conf { background: var(--error-bg); color: var(--error); border: none; }
+
+    .section-hdr { display: flex; align-items: center; justify-content: space-between; padding: 0 2px; }
+    .section-title { font-size: 11px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase; color: var(--muted); }
+    .plus-btn {
+      width: 30px; height: 30px; border-radius: 50%; border: none; cursor: pointer;
+      background: var(--primary-container); color: var(--on-primary-container);
+      font-size: 20px; font-weight: 700; line-height: 1; display: inline-flex; align-items: center; justify-content: center;
+    }
+
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 14px 16px;
+    }
+    .db-card {
+      position: relative;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 12px 10px 12px 16px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .menu-btn {
+      width: 34px; height: 34px; border-radius: 50%; border: none;
+      background: transparent; color: var(--muted); font-size: 20px; font-weight: 700;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+    }
+    .menu-btn:hover { background: var(--surface-var); color: var(--fg); }
+    .dropdown {
+      position: absolute; right: 12px; top: 48px; z-index: 20;
+      min-width: 170px; background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; box-shadow: 0 10px 28px rgba(0,0,0,0.28);
+      padding: 4px 0; display: flex; flex-direction: column;
+    }
+    .dropdown button {
+      border: none; background: transparent; color: var(--fg);
+      text-align: left; padding: 9px 14px; font-size: 13px; cursor: pointer;
+    }
+    .dropdown button:hover { background: var(--surface-var); }
+    .dropdown button.primary { color: var(--primary); font-weight: 600; }
+    .dropdown button.danger { color: var(--error); }
+
+    .conflict-banner {
+      background: var(--error-bg); color: var(--error);
+      border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px;
+    }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field label { font-size: 12px; color: var(--muted); }
+    .field input {
+      width: 100%; padding: 10px 12px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--bg); color: var(--fg); font-size: 13px;
+    }
+    .field input:focus { outline: 2px solid var(--primary); border-color: transparent; }
+    .err-text { font-size: 12px; color: var(--error); }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 50;
+      display: flex; align-items: center; justify-content: center; padding: 18px;
+    }
+    .modal {
+      width: 100%; max-width: 390px; background: var(--surface);
+      border: 1px solid var(--border); border-radius: 20px; padding: 18px;
+      display: flex; flex-direction: column; gap: 12px;
+      box-shadow: 0 18px 42px rgba(0,0,0,0.4);
+    }
+    .log-box {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 12px;
+      padding: 10px 12px; max-height: 290px; overflow-y: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11px; line-height: 1.5; white-space: pre-wrap; color: var(--muted);
+      user-select: text;
+    }
+    .select-card {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 11px 14px; border-radius: 14px; cursor: pointer;
+      border: 1px solid var(--border); background: var(--surface-var);
+    }
+    .select-card.selected {
+      border: 1.5px solid var(--primary);
+      background: color-mix(in srgb, var(--primary-container) 40%, var(--surface));
+    }
+    .check-circle {
+      width: 22px; height: 22px; border-radius: 50%;
+      border: 1.5px solid var(--border);
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 13px; font-weight: 700;
+    }
+    .select-card.selected .check-circle {
+      background: var(--primary); border-color: var(--primary); color: var(--on-primary);
+    }
+    .toast {
+      position: fixed; bottom: 14px; left: 16px; right: 16px; z-index: 60;
+      background: var(--fg); color: var(--bg);
+      padding: 10px 14px; border-radius: 12px; font-size: 12px; font-weight: 500;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <span class="brand">KeeSync</span>
+    <button class="btn btn-text" onclick="openLogs()">Logs</button>
+  </div>
+
+  <div id="app" class="container"></div>
+  <div id="modalRoot"></div>
+  <div id="toast" class="toast hidden"></div>
+
+  <script>
+    const App = () => window.go.main.App;
+    let state = null;
+    let openMenuId = null;
+    let showUriPair = false;
+    let pinHost = "";
+    let pinValue = "";
+    let pairFolder = "";
+    let pairDevice = "";
+    let pairErr = "";
+    let busy = false;
+
+    async function refresh() {
+      state = await App().GetStatus();
+      if (!pairFolder && state.defaultDir) pairFolder = state.defaultDir;
+      if (!pairDevice && state.deviceName) pairDevice = state.deviceName;
+      render();
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(window._t);
+      window._t = setTimeout(() => el.classList.add("hidden"), 2800);
+    }
+
+    function formatPinInput(raw) {
+      const clean = raw.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
+      return clean.length > 4 ? clean.slice(0, 4) + "-" + clean.slice(4) : clean;
+    }
+
+    function render() {
+      const root = document.getElementById("app");
+      if (!state) { root.innerHTML = '<div class="muted">Loading...</div>'; return; }
+
+      if (!state.paired) {
+        renderUnpaired(root);
+        return;
+      }
+
+      const conflicts = (state.databases || []).filter(d => d.conflictName);
+      const serverClass = state.reachable ? "server-card" : "server-card unreachable";
+      const pillHtml = state.reachable
+        ? `<button class="pill pill-ok" onclick="refresh()"><span class="dot dot-ok"></span>LAN</button>`
+        : `<button class="pill pill-err" onclick="refresh()"><span class="dot dot-err">!</span>Unreachable</button>`;
+
+      let html = `
+        <div class="${serverClass}">
+          <div class="row-top">
+            <div>
+              <div class="kicker">Sync Server</div>
+              <div class="title">${esc(state.host)}</div>
+              <div class="muted">Device: ${esc(state.deviceName)} • Daemon: ${state.daemonActive ? "running" : "stopped"}</div>
+            </div>
+            ${pillHtml}
+          </div>
+          <div class="divider"></div>
+          <div class="row-between">
+            <div style="display:flex;gap:8px;align-items:center;">
+              <button class="btn btn-tonal" ${busy ? "disabled" : ""} onclick="forceSyncAll()">${busy ? "Syncing..." : "Force sync all"}</button>
+              <button class="btn btn-text" onclick="toggleDaemon()">${state.daemonActive ? "Stop daemon" : "Start daemon"}</button>
+            </div>
+            <button class="btn btn-text" onclick="unpair()">Unpair</button>
+          </div>
+        </div>
+      `;
+
+      if (conflicts.length > 0) {
+        html += `
+          <div class="conflict-banner">
+            <div style="font-weight:700;font-size:13px;">Conflict requires merge</div>
+            ${conflicts.map(c => `<div class="mono">${esc(c.id)}.kdbx → ${esc(c.conflictName)}</div>`).join("")}
+            <div class="muted" style="color:inherit;opacity:0.85;">Run 'keesync resolve' in terminal (or KeePassXC Merge).</div>
+          </div>
+        `;
+      }
+
+      html += `
+        <div class="section-hdr">
+          <span class="section-title">Databases</span>
+          <button class="plus-btn" title="Add databases" onclick="openAddDbModal()">+</button>
+        </div>
+      `;
+
+      if (!state.databases || state.databases.length === 0) {
+        html += `<div class="card muted">No databases configured. Click '+' to select from server.</div>`;
+      } else {
+        for (const db of state.databases) {
+          const badge = db.conflictName
+            ? `<span class="pill pill-conf">Conflict</span>`
+            : db.pendingPush
+              ? `<span class="pill pill-warn">Pending</span>`
+              : "";
+          const idAndSize = db.hashShort ? `${db.hashShort} • ${db.sizeLabel}` : db.sizeLabel;
+          html += `
+            <div class="db-card">
+              <div style="min-width:0;display:flex;flex-direction:column;gap:2px;">
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <span class="title">${esc(db.id)}.kdbx</span>
+                  ${badge}
+                </div>
+                <div class="muted">${esc(db.lastSync || "Not synced yet")}</div>
+                <div class="mono muted">${esc(idAndSize)}</div>
+              </div>
+              <button class="menu-btn" onclick="toggleMenu(event, '${esc(db.id)}')">⋮</button>
+              ${openMenuId === db.id ? `
+                <div class="dropdown">
+                  <button class="primary" onclick="forceSyncOne('${esc(db.id)}')">Force sync</button>
+                  <button onclick="importDb('${esc(db.id)}')">Import from .kdbx</button>
+                  <button ${db.exists ? "" : "disabled"} onclick="exportDb('${esc(db.id)}')">Export to .kdbx</button>
+                  <div class="divider" style="margin:4px 0;"></div>
+                  <button class="danger" onclick="confirmRemove('${esc(db.id)}')">Remove</button>
+                </div>
+              ` : ""}
+            </div>
+          `;
+        }
+      }
+
+      html += `
+        <div class="card muted" style="font-size:12px;line-height:1.45;">
+          Open your synced <span class="mono">.kdbx</span> files in <strong>KeePassXC</strong> from <span class="mono">${esc(state.defaultDir)}</span>. Background daemon syncs automatically.
+        </div>
+      `;
+      root.innerHTML = html;
+    }
+
+    function renderUnpaired(root) {
+      const pinReady = pinValue.replace(/-/g, "").length === 8;
+      root.innerHTML = `
+        <div class="card" style="display:flex;flex-direction:column;gap:12px;">
+          <div class="title">Pair with short PIN</div>
+          <div class="field">
+            <label>Server (default port 8443)</label>
+            <input id="pinHostIn" value="${esc(pinHost)}" placeholder="hostname or IP address" oninput="pinHost=this.value;pairErr='';" />
+          </div>
+          <div class="field">
+            <label>PIN (XXXX-XXXX)</label>
+            <input id="pinValIn" value="${esc(pinValue)}" placeholder="XXXX-XXXX" oninput="pinValue=formatPinInput(this.value);this.value=pinValue;pairErr='';updatePinBtn();" />
+          </div>
+          <div class="field">
+            <label>Local KeePass folder</label>
+            <div class="row-between">
+              <input value="${esc(pairFolder)}" oninput="pairFolder=this.value;" />
+              <button class="btn btn-tonal" onclick="pickFolder()">Browse</button>
+            </div>
+          </div>
+          ${pairErr ? `<div class="err-text">${esc(pairErr)}</div>` : ""}
+          <button id="pinContinueBtn" class="btn btn-primary btn-full" ${(!busy && pinHost.trim() && pinReady) ? "" : "disabled"} onclick="startPinPair()">
+            ${busy ? "Connecting..." : "Continue with PIN"}
+          </button>
+        </div>
+
+        <button class="btn btn-text" style="align-self:center;" onclick="showUriPair=!showUriPair;render();">
+          ${showUriPair ? "Hide URI paste" : "Or paste pairing URI"}
+        </button>
+
+        ${showUriPair ? `
+          <div class="card" style="display:flex;flex-direction:column;gap:10px;">
+            <div class="field">
+              <label>Compact Pairing URI (keesync://pair?...)</label>
+              <input id="uriIn" placeholder="keesync://pair?..." />
+            </div>
+            <button class="btn btn-primary btn-full" onclick="pairURI()">Connect &amp; sync</button>
+          </div>
+        ` : ""}
+      `;
+    }
+
+    function updatePinBtn() {
+      const btn = document.getElementById("pinContinueBtn");
+      if (btn) btn.disabled = busy || !pinHost.trim() || pinValue.replace(/-/g, "").length !== 8;
+    }
+
+    async function pickFolder() {
+      const dir = await App().ChooseFolder();
+      if (dir) { pairFolder = dir; render(); }
+    }
+
+    async function startPinPair() {
+      pairErr = ""; busy = true; render();
+      try {
+        const probed = await App().ProbeServer(pinHost);
+        busy = false; render();
+        openVerifyModal(probed);
+      } catch (e) {
+        busy = false; pairErr = String(e); render();
+      }
+    }
+
+    function openVerifyModal(probed) {
+      document.getElementById("modalRoot").innerHTML = `
+        <div class="modal-backdrop" onclick="closeModal()">
+          <div class="modal" onclick="event.stopPropagation()">
+            <div class="title">Verify server</div>
+            <div class="muted">Confirm this verification code matches keesync-server:</div>
+            <div class="mono" style="font-size:22px;font-weight:700;letter-spacing:1px;">${esc(probed.verifyCode)}</div>
+            <div class="muted">Server: ${esc(probed.normalizedHost)}</div>
+            <div class="row-between" style="justify-content:flex-end;gap:8px;padding-top:4px;">
+              <button class="btn btn-text" onclick="closeModal()">Cancel</button>
+              <button class="btn btn-primary" onclick='confirmPinPair(${JSON.stringify(probed)})'>Confirm &amp; pair</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    async function confirmPinPair(probed) {
+      closeModal();
+      busy = true; render();
+      try {
+        await App().PairWithPIN(probed.normalizedHost, probed.fingerprint, pinValue, pairFolder, pairDevice);
+        pinValue = ""; pairErr = "";
+        showToast("Paired and synced");
+      } catch (e) {
+        pairErr = String(e);
+      }
+      busy = false;
+      await refresh();
+    }
+
+    async function pairURI() {
+      const uri = document.getElementById("uriIn").value.trim();
+      if (!uri) return;
+      busy = true; render();
+      try {
+        await App().PairWithURI(uri, pairFolder, pairDevice);
+        showToast("Paired and synced");
+      } catch (e) {
+        showToast("Pairing failed: " + e);
+      }
+      busy = false;
+      await refresh();
+    }
+
+    async function unpair() {
+      await App().Unpair();
+      await refresh();
+    }
+
+    async function forceSyncAll() {
+      busy = true; render();
+      try {
+        const msg = await App().ForceSyncAll();
+        if (msg && msg !== "Synced") showToast(msg);
+      } catch (e) { showToast("Sync error: " + e); }
+      busy = false;
+      await refresh();
+    }
+
+    async function forceSyncOne(id) {
+      openMenuId = null; busy = true; render();
+      try {
+        const msg = await App().ForceSyncOne(id);
+        if (msg && msg.startsWith("Conflict")) showToast(msg);
+      } catch (e) { showToast("Sync error: " + e); }
+      busy = false;
+      await refresh();
+    }
+
+    async function importDb(id) {
+      openMenuId = null; render();
+      try {
+        const msg = await App().ImportDatabase(id);
+        if (msg) showToast(msg);
+      } catch (e) { showToast("Import failed: " + e); }
+      await refresh();
+    }
+
+    async function exportDb(id) {
+      openMenuId = null; render();
+      try {
+        const msg = await App().ExportDatabase(id);
+        if (msg) showToast(msg);
+      } catch (e) { showToast("Export failed: " + e); }
+    }
+
+    function confirmRemove(id) {
+      openMenuId = null; render();
+      document.getElementById("modalRoot").innerHTML = `
+        <div class="modal-backdrop" onclick="closeModal()">
+          <div class="modal" onclick="event.stopPropagation()">
+            <div class="title">Remove ${esc(id)}.kdbx?</div>
+            <div class="muted">Stops syncing this database on this computer. Your local file and server copy are not deleted.</div>
+            <div class="row-between" style="justify-content:flex-end;gap:8px;padding-top:4px;">
+              <button class="btn btn-text" onclick="closeModal()">Cancel</button>
+              <button class="btn btn-primary" onclick="doRemove('${esc(id)}')">Remove</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    async function doRemove(id) {
+      closeModal();
+      await App().RemoveDatabase(id);
+      await refresh();
+    }
+
+    let addAvailable = [];
+    let addSelected = new Set();
+
+    async function openAddDbModal() {
+      addSelected = new Set();
+      document.getElementById("modalRoot").innerHTML = `
+        <div class="modal-backdrop" onclick="closeModal()">
+          <div class="modal" onclick="event.stopPropagation()">
+            <div class="title">Add databases</div>
+            <div class="muted">Loading available databases from server...</div>
+          </div>
+        </div>
+      `;
+      try {
+        addAvailable = await App().DiscoverDatabases() || [];
+        renderAddDbModal();
+      } catch (e) {
+        document.getElementById("modalRoot").innerHTML = `
+          <div class="modal-backdrop" onclick="closeModal()">
+            <div class="modal" onclick="event.stopPropagation()">
+              <div class="title">Add databases</div>
+              <div class="err-text">${esc(String(e))}</div>
+              <div class="row-between" style="justify-content:flex-end;">
+                <button class="btn btn-primary" onclick="closeModal()">Close</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    function renderAddDbModal() {
+      const allSel = addAvailable.length > 0 && addSelected.size === addAvailable.length;
+      const body = addAvailable.length === 0
+        ? `<div class="muted">No additional databases available on server.</div>`
+        : `
+          ${addAvailable.length > 1 ? `
+            <div style="display:flex;justify-content:flex-end;">
+              <button class="btn btn-text" onclick="toggleSelectAll()">${allSel ? "Deselect all" : "Select all"}</button>
+            </div>` : ""}
+          <div style="display:flex;flex-direction:column;gap:8px;max-height:260px;overflow-y:auto;">
+            ${addAvailable.map(id => {
+              const sel = addSelected.has(id);
+              return `
+                <div class="select-card ${sel ? "selected" : ""}" onclick="toggleAddSel('${esc(id)}')">
+                  <div>
+                    <div style="font-weight:600;">${esc(id)}.kdbx</div>
+                    <div class="muted" style="${sel ? "color:var(--primary);" : ""}">${sel ? "Selected" : "Available on server"}</div>
+                  </div>
+                  <span class="check-circle">${sel ? "✓" : ""}</span>
+                </div>
+              `;
+            }).join("")}
+          </div>
+        `;
+
+      document.getElementById("modalRoot").innerHTML = `
+        <div class="modal-backdrop" onclick="closeModal()">
+          <div class="modal" onclick="event.stopPropagation()">
+            <div class="title">Add databases</div>
+            ${body}
+            <div class="row-between" style="justify-content:flex-end;gap:8px;padding-top:4px;">
+              <button class="btn btn-text" onclick="closeModal()">Cancel</button>
+              <button class="btn btn-primary" ${addSelected.size === 0 ? "disabled" : ""} onclick="confirmAddDbs()">
+                ${addSelected.size > 1 ? `Add (${addSelected.size})` : "Add"}
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function toggleAddSel(id) {
+      if (addSelected.has(id)) addSelected.delete(id); else addSelected.add(id);
+      renderAddDbModal();
+    }
+    function toggleSelectAll() {
+      if (addSelected.size === addAvailable.length) addSelected.clear();
+      else addAvailable.forEach(id => addSelected.add(id));
+      renderAddDbModal();
+    }
+    async function confirmAddDbs() {
+      const ids = Array.from(addSelected).sort();
+      closeModal();
+      busy = true; render();
+      await App().AddDatabases(ids);
+      busy = false;
+      await refresh();
+    }
+
+    async function openLogs() {
+      const lines = await App().GetLogs() || [];
+      document.getElementById("modalRoot").innerHTML = `
+        <div class="modal-backdrop" onclick="closeModal()">
+          <div class="modal" onclick="event.stopPropagation()">
+            <div class="title">Sync logs</div>
+            <div class="log-box">${lines.length ? esc(lines.join("\n")) : "No log entries yet."}</div>
+            <div class="row-between" style="padding-top:4px;">
+              <button class="btn btn-text" onclick="clearLogs()">Clear</button>
+              <button class="btn btn-primary" onclick="closeModal()">Close</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+    async function clearLogs() {
+      await App().ClearLogs();
+      await openLogs();
+    }
+
+    async function toggleDaemon() {
+      try {
+        await App().ToggleDaemon();
+      } catch (e) { showToast("Daemon toggle failed (install .deb first)"); }
+      await refresh();
+    }
+
+    function toggleMenu(e, id) {
+      e.stopPropagation();
+      openMenuId = openMenuId === id ? null : id;
+      render();
+    }
+    function closeModal() { document.getElementById("modalRoot").innerHTML = ""; }
+    function esc(s) {
+      return String(s || "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+    }
+
+    document.addEventListener("click", () => { if (openMenuId) { openMenuId = null; render(); } });
+    refresh();
+  </script>
+</body>
+</html>

@@ -15,28 +15,31 @@ Fast, battery-efficient, local-network synchronization for **KeePass (`.kdbx`)**
 
 ---
 
-## At a Glance
+## Overview
 
 ```mermaid
+%%{init: {'flowchart': {'curve': 'basis', 'nodeSpacing': 50, 'rankSpacing': 55}}}%%
 flowchart TB
     subgraph LAN["Local Network (LAN Only • TLS 1.3 + Certificate Pinning)"]
         direction TB
-        SRV["keesync-server\nDocker / Synology / Proxmox LXC\nMulti-user • Atomic CAS • history/ • conflicts/"]
+        SRV["KeeSync Server\nDocker • Synology • Proxmox LXC\nMulti-user • Atomic CAS • history/ • conflicts/"]
 
         subgraph MOB["Android 14–16 (Kotlin)"]
+            direction TB
             AND["KeeSync App\nCustom DocumentsProvider (SAF)\nZero battery outside Wi-Fi"]
             KDX["KeePassDX\nPermanent URI: db.kdbx"]
             AND <-->|"SAF atomic staging"| KDX
         end
 
         subgraph DESK["Ubuntu 24+ & macOS 26+ (Go + Wails v2)"]
-            DMN["keesync Daemon + keesync-ui\nsystemd --user / launchd\nMulti-DB • keepassxc-cli merge"]
+            direction TB
+            DMN["KeeSync Daemon & UI\nsystemd --user • launchd\nMulti-DB • keepassxc-cli merge"]
             KXC["KeePassXC\nLocal .kdbx files"]
             DMN <-->|"Atomic file sync"| KXC
         end
 
-        SRV <-->|"HTTPS v1 (If-Match SHA-256)"| AND
-        SRV <-->|"HTTPS v1 (If-Match SHA-256)"| DMN
+        SRV <-->|"HTTPS v1 • If-Match SHA-256"| MOB
+        SRV <-->|"HTTPS v1 • If-Match SHA-256"| DESK
     end
 
     classDef server fill:#1b5e20,stroke:#6cac4d,stroke-width:2px,color:#ffffff,font-weight:bold

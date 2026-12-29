@@ -167,6 +167,19 @@ make apk
 
 ---
 
+### 3. Import an Existing `.kdbx` Database
+
+Always import existing KeePass databases **from a paired client (Desktop or Android)** — **do not** copy `.kdbx` files manually into the server's `users/` directory, because `keesync-server` validates KDBX headers and maintains atomic SHA-256 metadata (`meta.json`) and `history/` snapshots through the HTTP API.
+
+- **From Desktop (`keesync-ui` on Ubuntu / macOS)**:
+  - Pair with your server, open the **`⋮`** menu on the database card (e.g. `main.kdbx`), and choose **Import from .kdbx** *(or copy your file into the configured local KeePass folder as `<id>.kdbx` and click **Force sync** / run `keesync sync`)*.
+- **From Android (`KeeSync`)**:
+  - Pair with your server, tap **`⋮` → Import from .kdbx** on the database card, and select your existing `.kdbx` file. KeeSync imports it locally and uploads it to the server automatically on your home Wi-Fi.
+- **Sync to other devices**:
+  - Once uploaded from one client, all other paired devices pull it automatically (or you can add additional databases via **`+`** in the app).
+
+---
+
 ## Server Environment Variables
 
 | Variable | Default | Description |

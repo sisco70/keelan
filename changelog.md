@@ -1,6 +1,11 @@
 # CHANGELOG
 
 
+### 0.1.5
+- Simplified macOS `.dmg` layout to standard drag-and-drop (`KeeSync.app` + `Applications` only), bundling `keesync` inside `KeeSync.app/Contents/MacOS/` and removing loose helper scripts/files.
+- Added native Retina macOS app icon (`KeeSync.icns` generated from `desktop/packaging/macos/icon.png`) to `KeeSync.app`.
+- Added automatic `~/Library/LaunchAgents/net.guarnie.keesync.plist` registration and startup in `keesync-ui` on macOS (no `sudo` or manual installer script required).
+
 ### 0.1.4
 - Fixed Synology DSM ACL preservation in `keesync-server` (`server/internal/store/store.go`): skipped redundant `fchmod(0600)` after `os.CreateTemp` so non-root host backups (e.g. `rsync`) can read `vault.kdbx`, `meta.json`, and `history/` files without `Permission denied`.
 - Replaced the D2 diagram pipeline with a lightweight standalone adaptive light/dark vector `docs/architecture.svg` (removing `docs/architecture.d2`, `docs/polish-svg.py`, unused icons, and `make docs`).

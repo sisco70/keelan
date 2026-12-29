@@ -144,8 +144,8 @@ make dmg
 
 - **Install & pair**:
   - Mount `desktop/packaging/macos/dist/keesync_<version>_macos_arm64.dmg`.
-  - Drag **KeeSync.app** to **Applications**, then double-click **`install-daemon.command`** to install and start the `launchd` background daemon.
-  - Open **KeeSync.app** to pair with your server and open your synced `.kdbx` files in **KeePassXC**.
+  - Drag **KeeSync.app** to **Applications** and open it: the bundled `launchd` background daemon (`net.guarnie.keesync`) is registered and started automatically without `sudo`.
+  - Pair with your server in **KeeSync** and open your synced `.kdbx` files in **KeePassXC**.
 
 #### Android 14+ *(Phone / Tablet)*
 

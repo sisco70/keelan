@@ -15,18 +15,29 @@ rm -rf "$DIST_DIR"
 trap 'rm -rf "$STAGE_DIR"' EXIT
 mkdir -p "$STAGE_DIR"
 
-echo "Building keesync daemon/CLI for darwin/$ARCH..."
-(cd "$DESKTOP_DIR" && CGO_ENABLED=0 GOOS=darwin GOARCH="$ARCH" go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o "$STAGE_DIR/keesync" ./cmd/keesync)
-chmod 0755 "$STAGE_DIR/keesync"
-
-# Build native Wails v2 KeeSync.app bundle when running on macOS
 if [ "$(uname -s)" = "Darwin" ]; then
-  echo "Building native KeeSync.app (Wails v2 WKWebView) for darwin/$ARCH..."
+  echo "Building native KeeSync.app (Wails v2 WKWebView + bundled keesync daemon) for darwin/$ARCH..."
   APP_BUNDLE="$STAGE_DIR/KeeSync.app"
   mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources"
 
+  (cd "$DESKTOP_DIR" && CGO_ENABLED=0 GOOS=darwin GOARCH="$ARCH" go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o "$APP_BUNDLE/Contents/MacOS/keesync" ./cmd/keesync)
+  chmod 0755 "$APP_BUNDLE/Contents/MacOS/keesync"
+
   (cd "$DESKTOP_DIR" && CGO_ENABLED=1 CGO_LDFLAGS="-framework UniformTypeIdentifiers" GOOS=darwin GOARCH="$ARCH" go build -tags "desktop,production" -trimpath -ldflags="-s -w" -o "$APP_BUNDLE/Contents/MacOS/KeeSync" ./cmd/keesync-ui)
   chmod 0755 "$APP_BUNDLE/Contents/MacOS/KeeSync"
+
+  # Generate native Retina KeeSync.icns from icon.png
+  if [ -f "$SCRIPT_DIR/icon.png" ] && command -v sips >/dev/null 2>&1 && command -v iconutil >/dev/null 2>&1; then
+    ICONSET_DIR="$STAGE_DIR/KeeSync.iconset"
+    mkdir -p "$ICONSET_DIR"
+    for sz in 16 32 128 256 512; do
+      sips -z "$sz" "$sz" "$SCRIPT_DIR/icon.png" --out "$ICONSET_DIR/icon_${sz}x${sz}.png" >/dev/null
+      sz2=$((sz * 2))
+      sips -z "$sz2" "$sz2" "$SCRIPT_DIR/icon.png" --out "$ICONSET_DIR/icon_${sz}x${sz}@2x.png" >/dev/null
+    done
+    iconutil -c icns "$ICONSET_DIR" -o "$APP_BUNDLE/Contents/Resources/KeeSync.icns"
+    rm -rf "$ICONSET_DIR"
+  fi
 
   cat > "$APP_BUNDLE/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -45,6 +56,8 @@ if [ "$(uname -s)" = "Darwin" ]; then
     <string>${VERSION}</string>
     <key>CFBundleExecutable</key>
     <string>KeeSync</string>
+    <key>CFBundleIconFile</key>
+    <string>KeeSync</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>NSHighResolutionCapable</key>
@@ -55,34 +68,17 @@ if [ "$(uname -s)" = "Darwin" ]; then
 </plist>
 EOF
 
-  # Ad-hoc sign so macOS Gatekeeper runs the locally built app cleanly
+  # Ad-hoc sign so macOS runs the app bundle cleanly
   codesign --force --deep --sign - "$APP_BUNDLE" 2>/dev/null || true
+
+  # Clean macOS DMG layout: ONLY KeeSync.app and Applications symlink
   ln -s /Applications "$STAGE_DIR/Applications"
 else
-  echo "Note: running on $(uname -s) — packaging CLI/daemon only. Run this script on macOS to also bundle KeeSync.app."
+  echo "Note: running on $(uname -s) — packaging CLI/daemon only. Run this script on macOS to build KeeSync.app."
+  (cd "$DESKTOP_DIR" && CGO_ENABLED=0 GOOS=darwin GOARCH="$ARCH" go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o "$STAGE_DIR/keesync" ./cmd/keesync)
+  chmod 0755 "$STAGE_DIR/keesync"
+  cp "$SCRIPT_DIR/net.guarnie.keesync.plist" "$STAGE_DIR/net.guarnie.keesync.plist"
 fi
-
-cp "$SCRIPT_DIR/net.guarnie.keesync.plist" "$STAGE_DIR/net.guarnie.keesync.plist"
-
-cat > "$STAGE_DIR/install-daemon.command" <<'EOF'
-#!/usr/bin/env bash
-set -euo pipefail
-HERE="$(cd "$(dirname "$0")" && pwd)"
-echo "Installing keesync CLI/daemon to /usr/local/bin/keesync..."
-sudo mkdir -p /usr/local/bin
-sudo cp "$HERE/keesync" /usr/local/bin/keesync
-sudo chmod 0755 /usr/local/bin/keesync
-
-AGENT_DIR="$HOME/Library/LaunchAgents"
-mkdir -p "$AGENT_DIR"
-cp "$HERE/net.guarnie.keesync.plist" "$AGENT_DIR/net.guarnie.keesync.plist"
-launchctl unload "$AGENT_DIR/net.guarnie.keesync.plist" 2>/dev/null || true
-launchctl load -w "$AGENT_DIR/net.guarnie.keesync.plist"
-
-echo "Done! KeeSync background daemon is running."
-echo "Drag KeeSync.app to Applications and open it to pair with your server."
-EOF
-chmod 0755 "$STAGE_DIR/install-daemon.command"
 
 mkdir -p "$DIST_DIR"
 DMG_PATH="$DIST_DIR/keesync_${VERSION}_macos_${ARCH}.dmg"
@@ -97,5 +93,4 @@ else
   exit 1
 fi
 
-rm -rf "$STAGE_DIR"
 echo "Built $DMG_PATH"

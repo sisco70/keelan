@@ -1,7 +1,9 @@
 package net.guarnie.keesync.ui
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.net.ConnectivityManager
 import android.net.Network
@@ -9,6 +11,8 @@ import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
+import androidx.core.content.ContextCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -114,6 +118,15 @@ private enum class ServerReachability {
 private val KpBrandGreenDark = Color(0xFF6CAC4D)
 private val KpBrandGreenLight = Color(0xFF2E7D32)
 
+// Android 17 (API 37) Local Network Protection permission required for apps targeting SDK 37+.
+private const val PERMISSION_LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
+
+private fun hasLocalNetworkPermission(context: Context): Boolean {
+    if (Build.VERSION.SDK_INT < 37) return true
+    return ContextCompat.checkSelfPermission(context, PERMISSION_LOCAL_NETWORK) ==
+        PackageManager.PERMISSION_GRANTED
+}
+
 /**
  * Main Material 3 Compose activity for KeeSync Android.
  * Handles pairing (QR deep-link URI or short PIN), multi-database status, manual sync,
@@ -183,6 +196,10 @@ private fun KeeSyncScreen(
     var busy by remember { mutableStateOf(false) }
     var refreshTick by remember { mutableIntStateOf(0) }
     var reachability by remember { mutableStateOf(ServerReachability.OFFLINE) }
+    var localNetGranted by remember { mutableStateOf(hasLocalNetworkPermission(context)) }
+    var permRequestInFlight by remember { mutableStateOf(false) }
+    var pendingPairUriAfterPerm by remember { mutableStateOf<String?>(null) }
+    var pendingPinProbeAfterPerm by remember { mutableStateOf(false) }
 
     var pendingImportDb by remember { mutableStateOf<String?>(null) }
     var pendingExportDb by remember { mutableStateOf<String?>(null) }
@@ -243,9 +260,52 @@ private fun KeeSyncScreen(
         }
     }
 
-    val notifPermission = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-    ) { }
+    fun startPinProbe() {
+        pinErrorMsg = null
+        busy = true
+        scope.launch {
+            val probed = withContext(Dispatchers.IO) {
+                runCatching {
+                    VaultApiClient.probeServerCertificate(pinHostInput)
+                }
+            }
+            busy = false
+            probed.onFailure { err ->
+                pinErrorMsg = "Server unreachable: ${err.message}"
+            }.onSuccess { info ->
+                pendingPinProbe = info
+            }
+        }
+    }
+
+    val permissionsLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) {
+        permRequestInFlight = false
+        val granted = hasLocalNetworkPermission(context)
+        localNetGranted = granted
+        val queuedUri = pendingPairUriAfterPerm
+        val queuedPin = pendingPinProbeAfterPerm
+        pendingPairUriAfterPerm = null
+        pendingPinProbeAfterPerm = false
+        if (granted) {
+            refreshTick++
+            when {
+                !queuedUri.isNullOrBlank() -> scope.launch { completeUriPairing(queuedUri) }
+                queuedPin -> startPinProbe()
+            }
+        } else if (!queuedUri.isNullOrBlank() || queuedPin) {
+            scope.launch {
+                snackbarHostState.showSnackbar("Local Network permission is required to connect to your LAN server")
+            }
+        }
+    }
+
+    fun requestPermissionsIfNeeded(perms: List<String>) {
+        if (perms.isEmpty() || permRequestInFlight) return
+        permRequestInFlight = true
+        permissionsLauncher.launch(perms.toTypedArray())
+    }
 
     val importLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
@@ -311,7 +371,17 @@ private fun KeeSyncScreen(
     }
 
     LaunchedEffect(Unit) {
-        notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        val toRequest = buildList {
+            if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED
+            ) {
+                add(Manifest.permission.POST_NOTIFICATIONS)
+            }
+            if (!hasLocalNetworkPermission(context)) {
+                add(PERMISSION_LOCAL_NETWORK)
+            }
+        }
+        requestPermissionsIfNeeded(toRequest)
     }
 
     LaunchedEffect(config) {
@@ -338,7 +408,12 @@ private fun KeeSyncScreen(
     LaunchedEffect(incomingUri) {
         if (!incomingUri.isNullOrBlank()) {
             pairingUri = incomingUri
-            completeUriPairing(incomingUri)
+            if (hasLocalNetworkPermission(context)) {
+                completeUriPairing(incomingUri)
+            } else {
+                pendingPairUriAfterPerm = incomingUri
+                requestPermissionsIfNeeded(listOf(PERMISSION_LOCAL_NETWORK))
+            }
         }
     }
 
@@ -676,6 +751,50 @@ private fun KeeSyncScreen(
                 Spacer(modifier = Modifier.height(12.dp))
             } else {
                 // Unpaired: QR + Short PIN + Paste URI fallback
+                if (!localNetGranted) {
+                    OutlinedCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                "Local Network permission required",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                            Text(
+                                "Android 17+ blocks connections to LAN servers until you grant Local Network access.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(
+                                    onClick = {
+                                        requestPermissionsIfNeeded(listOf(PERMISSION_LOCAL_NETWORK))
+                                    },
+                                ) {
+                                    Text("Grant access")
+                                }
+                                TextButton(
+                                    onClick = {
+                                        val intent = Intent(
+                                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                            Uri.fromParts("package", context.packageName, null),
+                                        )
+                                        context.startActivity(intent)
+                                    },
+                                ) {
+                                    Text("App settings")
+                                }
+                            }
+                        }
+                    }
+                }
+
                 ElevatedCard(modifier = Modifier.fillMaxWidth()) {
                     Column(
                         modifier = Modifier.padding(18.dp),
@@ -740,21 +859,13 @@ private fun KeeSyncScreen(
                             enabled = !busy && pinHostInput.isNotBlank() && pinReady,
                             modifier = Modifier.fillMaxWidth(),
                             onClick = {
-                                pinErrorMsg = null
-                                busy = true
-                                scope.launch {
-                                    val probed = withContext(Dispatchers.IO) {
-                                        runCatching {
-                                            VaultApiClient.probeServerCertificate(pinHostInput)
-                                        }
-                                    }
-                                    busy = false
-                                    probed.onFailure { err ->
-                                        pinErrorMsg = "Server unreachable: ${err.message}"
-                                    }.onSuccess { info ->
-                                        pendingPinProbe = info
-                                    }
+                                if (!hasLocalNetworkPermission(context)) {
+                                    pinErrorMsg = null
+                                    pendingPinProbeAfterPerm = true
+                                    requestPermissionsIfNeeded(listOf(PERMISSION_LOCAL_NETWORK))
+                                    return@Button
                                 }
+                                startPinProbe()
                             },
                         ) {
                             Text(if (busy) "Connecting..." else "Continue with PIN")
@@ -786,7 +897,12 @@ private fun KeeSyncScreen(
                                 enabled = !busy && pairingUri.isNotBlank(),
                                 modifier = Modifier.fillMaxWidth(),
                                 onClick = {
-                                    scope.launch { completeUriPairing(pairingUri) }
+                                    if (!hasLocalNetworkPermission(context)) {
+                                        pendingPairUriAfterPerm = pairingUri
+                                        requestPermissionsIfNeeded(listOf(PERMISSION_LOCAL_NETWORK))
+                                    } else {
+                                        scope.launch { completeUriPairing(pairingUri) }
+                                    }
                                 },
                             ) {
                                 Text("Connect & sync")

@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.Properties
 
 // Derive versionName and a monotonically increasing versionCode from ../VERSION (SemVer).
 val appVersion: String = rootProject.file("../VERSION").takeIf { it.exists() }?.readText()?.trim() ?: "0.1.0"
@@ -30,8 +31,35 @@ android {
         versionName = appVersion
     }
 
+    val releaseProps = Properties().apply {
+        val propsFile = file("${System.getProperty("user.home")}/.config/keesync/keystore.properties")
+        if (propsFile.isFile) {
+            propsFile.inputStream().use { load(it) }
+        }
+    }
+    val releaseStoreFile = System.getenv("KEESYNC_STORE_FILE") ?: releaseProps.getProperty("storeFile")
+    val releaseStorePassword = System.getenv("KEESYNC_STORE_PASSWORD") ?: releaseProps.getProperty("storePassword")
+    val releaseKeyAlias = System.getenv("KEESYNC_KEY_ALIAS") ?: releaseProps.getProperty("keyAlias")
+    val releaseKeyPassword = System.getenv("KEESYNC_KEY_PASSWORD") ?: releaseProps.getProperty("keyPassword")
+
+    signingConfigs {
+        if (!releaseStoreFile.isNullOrBlank() &&
+            !releaseStorePassword.isNullOrBlank() &&
+            !releaseKeyAlias.isNullOrBlank() &&
+            !releaseKeyPassword.isNullOrBlank()
+        ) {
+            create("release") {
+                storeFile = file(releaseStoreFile)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(

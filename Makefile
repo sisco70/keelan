@@ -5,7 +5,7 @@ ADB     ?= $(shell command -v adb 2>/dev/null || echo "$(ANDROID_HOME)/platform-
 
 -include Makefile.local
 
-.PHONY: help version bump-patch bump-minor bump-major tag test server deb install-deb dmg apk install-android docs all clean
+.PHONY: help version bump-patch bump-minor bump-major tag test server deb install-deb dmg apk apk-release install-android install-android-release docs all clean
 
 help: ## Show available targets
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z0-9_-]+:.*## / {printf "  \033[32m%-18s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -42,11 +42,17 @@ install-deb: deb ## Build and install/reinstall Ubuntu .deb locally
 dmg: ## Build macOS .dmg (includes native KeeSync.app + daemon when run on macOS)
 	./desktop/packaging/macos/build-dmg.sh $(VERSION)
 
-apk: ## Build Android 14-16 debug APK (Gradle Wrapper)
+apk: ## Build Android 14-17 debug APK (Gradle Wrapper)
 	cd android && ./gradlew assembleDebug --no-daemon
 
-install-android: apk ## Build and install APK via adb on connected device
+apk-release: ## Build signed Android 14-17 release APK (uses ~/.config/keesync/keystore.properties or KEESYNC_* env vars)
+	cd android && ./gradlew assembleRelease --no-daemon
+
+install-android: apk ## Build and install debug APK via adb on connected device
 	"$(ADB)" install -r android/app/build/outputs/apk/debug/app-debug.apk
+
+install-android-release: apk-release ## Build and install release APK via adb on connected device
+	"$(ADB)" install -r android/app/build/outputs/apk/release/app-release.apk
 
 docs: ## Regenerate adaptive light/dark architecture SVG from docs/architecture.d2 (requires d2)
 	d2 --layout elk --theme 1 --dark-theme 200 --pad 16 --scale 0.72 docs/architecture.d2 docs/architecture.svg

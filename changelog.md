@@ -1,6 +1,11 @@
 # CHANGELOG
 
 
+### 0.1.3
+- Added Android 17 (API 37) `ACCESS_LOCAL_NETWORK` permission declaration and runtime request flow (`AndroidManifest.xml`, `MainActivity.kt`), automatically resuming QR, PIN, and URI pairing immediately after permission is granted.
+- Added signed Android release APK support in `android/app/build.gradle.kts` (reading credentials from `~/.config/keesync/keystore.properties` or `KEESYNC_*` environment variables outside the repository) and `apk-release` / `install-android-release` targets in `Makefile`.
+- Added GitHub Actions release workflow (`.github/workflows/release.yml`) to automatically test, build, and publish `keesync-server` (`linux/amd64`, `linux/arm64`), Ubuntu `.deb`, macOS `.dmg`, signed Android APK, and `SHA256SUMS` on `v*` tags.
+
 ### 0.1.2
 - Added Semantic Versioning targets to `Makefile` (`version`, `bump-patch`, `bump-minor`, `bump-major`, `tag`) wired into `keesync-server -version`, `keesync` CLI/packages, and Android `versionName` / monotonically increasing `versionCode`.
 - Added a lightweight bottom-right **Support on Ko-fi** pill in both the Android app (`MainActivity.kt`) and the desktop Wails UI (`keesync-ui`).

@@ -1,6 +1,7 @@
 # CHANGELOG
 
-### Unreleased
+
+### 0.1.2
 - Added Semantic Versioning targets to `Makefile` (`version`, `bump-patch`, `bump-minor`, `bump-major`, `tag`) wired into `keesync-server -version`, `keesync` CLI/packages, and Android `versionName` / monotonically increasing `versionCode`.
 - Added a lightweight bottom-right **Support on Ko-fi** pill in both the Android app (`MainActivity.kt`) and the desktop Wails UI (`keesync-ui`).
 - Switched `README.md` to 100% pure Markdown with a horizontal adaptive light/dark logo banner (`docs/icons/keesync-banner.svg`), a single adaptive D2 architecture diagram (`docs/architecture.svg` with `make docs`), and dedicated Quick Start sections for Docker, Synology NAS, static binary (`systemd`), Ubuntu, macOS, and Android.

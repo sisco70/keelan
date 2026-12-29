@@ -1,6 +1,9 @@
 VERSION ?= $(shell cat VERSION 2>/dev/null || echo 0.1.0)
 ARCH    ?= amd64
 SHELL   := /bin/bash
+ADB     ?= $(shell command -v adb 2>/dev/null || echo "$(ANDROID_HOME)/platform-tools/adb")
+
+-include Makefile.local
 
 .PHONY: help test server deb install-deb dmg apk install-android all clean
 
@@ -23,11 +26,11 @@ install-deb: deb ## Build and install/reinstall Ubuntu .deb locally
 dmg: ## Build macOS .dmg (includes native KeeSync.app + daemon when run on macOS)
 	./desktop/packaging/macos/build-dmg.sh $(VERSION)
 
-apk: ## Build Android 14-16 debug APK (Gradle 9.3.1 + Java 25)
-	source ~/Scripts/.myenv && cd android && gradle assembleDebug --no-daemon
+apk: ## Build Android 14-16 debug APK (Gradle Wrapper)
+	cd android && ./gradlew assembleDebug --no-daemon
 
 install-android: apk ## Build and install APK via adb on connected device
-	source ~/Scripts/.myenv && adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+	"$(ADB)" install -r android/app/build/outputs/apk/debug/app-debug.apk
 
 all: test server deb dmg apk ## Test and build server, Ubuntu .deb, macOS .dmg, and Android APK
 

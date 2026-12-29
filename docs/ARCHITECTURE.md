@@ -5,7 +5,7 @@
 1. **Zero-Knowledge**: `keesync-server` and `KeeSync` clients never read or store your KeePass master password.
 2. **LAN-only & Pinned TLS 1.3**: No ports exposed to the Internet. Clients validate the local IPv4 subnet and pin the server's exact X.509 certificate.
 3. **Atomic Consistency (CAS)**: Writes require `If-Match: "<base_sha256>"` (or `*` for initial upload), protected by a per-database mutex with `fsync` + atomic `rename()`.
-4. **Multi-User Isolation**: Each family member has an independent 192-bit bearer token in `/data/config/users.json` and isolated storage under `/data/users/<user>/`.
+4. **Multi-User Isolation**: Each user has an independent 192-bit bearer token in `/data/config/users.json` and isolated storage under `/data/users/<user>/`.
 5. **Data Safety**: Previous versions are archived automatically in `history/<db>/` (default 50 versions), KDBX magic bytes (`03 d9 a2 9a`) are validated before write, and `409 Conflict` uploads are preserved in `conflicts/<db>/` for merging via `keesync resolve` (`keepassxc-cli merge`).
 
 ## 2. Compact Pairing URI & Short PIN

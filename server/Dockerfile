@@ -1,14 +1,12 @@
-# syntax=docker/dockerfile:1
-
-FROM --platform=$BUILDPLATFORM golang:1.24-alpine AS builder
+FROM golang:1.26-alpine AS builder
 ARG TARGETOS=linux
 ARG TARGETARCH
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
-COPY cmd ./cmd
-COPY internal ./internal
-RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
+COPY ["cmd", "./cmd"]
+COPY ["internal", "./internal"]
+RUN CGO_ENABLED=0 GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH} \
     go build -trimpath -ldflags="-s -w" -o /out/keesync-server ./cmd/keesync-server
 
 FROM scratch

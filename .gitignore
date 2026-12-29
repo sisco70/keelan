@@ -9,6 +9,7 @@ android/local.properties
 
 # Environment & secrets
 .env
+Makefile.local
 *.kdbx
 *.jks
 *.keystore

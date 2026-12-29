@@ -1,57 +1,40 @@
-# KeeSync
+<!--suppress HtmlDeprecatedAttribute -->
+<div align="center">
+  <img src="desktop/packaging/ubuntu/keesync.svg" alt="KeeSync" width="96" height="96" />
 
-[![Version](https://img.shields.io/github/v/tag/sisco70/keesync?label=version&color=2e7d32)](https://github.com/sisco70/keesync/releases)
-[![Go](https://img.shields.io/badge/Go-1.24%2B-00ADD8?logo=go&logoColor=white)](https://go.dev/)
-[![Android](https://img.shields.io/badge/Android-14%2B-3DDC84?logo=android&logoColor=white)](https://developer.android.com/)
-[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+  <h1>KeeSync</h1>
 
-Fast, battery-efficient, local-network synchronization for **KeePass (`.kdbx`)** databases across **Android (KeePassDX)**, **Ubuntu 24+**, and **macOS 26+ (KeePassXC)** using a lightweight, multi-user self-hosted server.
+  <p>
+    Fast, battery-efficient, local-network synchronization for <strong>KeePass (<code>.kdbx</code>)</strong> databases across <strong>Android (KeePassDX)</strong>, <strong>Ubuntu 24+</strong>, and <strong>macOS 26+ (KeePassXC)</strong> using a lightweight, multi-user self-hosted server.
+  </p>
+
+  <p>
+    <a href="https://github.com/sisco70/keesync/releases"><img src="https://img.shields.io/github/v/tag/sisco70/keesync?label=version&color=2e7d32" alt="Version" /></a>
+    <a href="https://go.dev/"><img src="https://img.shields.io/badge/Go-1.26%2B-00ADD8?logo=go&logoColor=white" alt="Go" /></a>
+    <a href="https://developer.android.com/"><img src="https://img.shields.io/badge/Android-14%2B-3DDC84?logo=android&logoColor=white" alt="Android" /></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-blue.svg" alt="License" /></a>
+    <a href="https://ko-fi.com/sisco70"><img src="https://img.shields.io/badge/Support%20on-Ko--fi-FF5E5B?logo=ko-fi&logoColor=white" alt="Support on Ko-fi" /></a>
+  </p>
+</div>
 
 - **Zero-Knowledge & LAN-only**: never asks for or stores your KeePass master password; works strictly on your local network over **TLS 1.3** with strict **X.509 certificate pinning**.
 - **Permanent Android SAF URIs**: implements a custom Android `DocumentsProvider` (`content://net.guarnie.keesync.documents/document/<db>.kdbx`) with atomic staging writes — eliminating the broken-SAF issue common with file-sync apps on KeePassDX.
 - **Zero battery outside Wi-Fi**: on Android, cellular/offline access is 100% local with zero network traffic; pending edits sync automatically on Wi-Fi reconnect plus a battery-friendly 30-minute Wi-Fi check.
 - **Atomic consistency (CAS) & automatic backups**: every upload checks `If-Match: <sha256>` under a per-database mutex, archives previous versions in `history/`, validates KDBX headers, and isolates concurrent edits in `conflicts/` for safe merging via `keepassxc-cli merge`.
-- **Multi-user family support**: isolated per-user storage and independent bearer tokens, hot-reloaded without restarting the server.
+- **Multi-user support**: isolated per-user storage and independent bearer tokens, hot-reloaded without restarting the server.
 
 ---
 
 ## Overview
 
-```mermaid
-%%{init: {'flowchart': {'curve': 'basis', 'nodeSpacing': 50, 'rankSpacing': 55}}}%%
-flowchart TB
-    subgraph LAN["Local Network (LAN Only • TLS 1.3 + Certificate Pinning)"]
-        direction TB
-        SRV["KeeSync Server\nDocker • Synology • Proxmox LXC\nMulti-user • Atomic CAS • history/ • conflicts/"]
-
-        subgraph MOB["Android 14–16 (Kotlin)"]
-            direction TB
-            AND["KeeSync App\nCustom DocumentsProvider (SAF)\nZero battery outside Wi-Fi"]
-            KDX["KeePassDX\nPermanent URI: db.kdbx"]
-            AND <-->|"SAF atomic staging"| KDX
-        end
-
-        subgraph DESK["Ubuntu 24+ & macOS 26+ (Go + Wails v2)"]
-            direction TB
-            DMN["KeeSync Daemon & UI\nsystemd --user • launchd\nMulti-DB • keepassxc-cli merge"]
-            KXC["KeePassXC\nLocal .kdbx files"]
-            DMN <-->|"Atomic file sync"| KXC
-        end
-
-        SRV <-->|"HTTPS v1 • If-Match SHA-256"| MOB
-        SRV <-->|"HTTPS v1 • If-Match SHA-256"| DESK
-    end
-
-    classDef server fill:#1b5e20,stroke:#6cac4d,stroke-width:2px,color:#ffffff,font-weight:bold
-    classDef client fill:#1e3a5f,stroke:#64b5f6,stroke-width:1.5px,color:#ffffff
-    classDef keepass fill:#263238,stroke:#81c784,stroke-width:1.5px,color:#e8f5e9
-    classDef lanbox fill:transparent,stroke:#4caf50,stroke-width:1.5px,stroke-dasharray:5 5
-
-    class SRV server
-    class AND,DMN client
-    class KDX,KXC keepass
-    class LAN lanbox
-```
+<!--suppress HtmlDeprecatedAttribute -->
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/architecture-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/architecture-light.svg" />
+    <img alt="KeeSync Architecture" src="docs/architecture-light.svg" width="840" />
+  </picture>
+</p>
 
 ---
 
@@ -71,7 +54,25 @@ On first start, `keesync-server` automatically generates a 10-year ECDSA P-256 T
 
 > **Proxmox LXC (without Docker):** copy the static `keesync-server` binary (~7 MB, zero dependencies) into a minimal Debian/Alpine LXC and run it via `systemd` (~15 MB RAM total).
 
-#### Multi-User Family Management (hot-reloaded, no restart needed)
+#### Synology NAS (Container Manager — GUI, no SSH required)
+
+1. In **File Station**, create two folders inside the `docker` shared folder:
+   - `/docker/keesync` *(persistent data: databases, history, conflicts, TLS cert, users)*
+   - `/docker/keesync-app` *(copy the contents of this repository's `server/` folder here)*
+2. Open **Container Manager → Project → Create**:
+   - **Project name**: `keesync`
+   - **Path**: `/docker/keesync-app` → choose **Use existing `docker-compose.yml`**.
+   - In the Compose editor (or by uploading a `.env` file in `/docker/keesync-app`), set your NAS IP/hostname (`KP_ADVERTISE_HOST`), your home subnet (`KP_LAN_SUBNET`), your username (`KP_DEFAULT_USER`), and the volume path `/volume1/docker/keesync:/data`.
+   - Click **Next → Done** (leave *Web Portal* unchecked). Container Manager will build and start `keesync-server` automatically.
+3. **Pair your devices**:
+   - Open **File Station → `docker/keesync/config/pair-qr-<user>.png`** and scan the compact QR code directly from your screen, **or**
+   - Open **Container Manager → Container → `keesync-server` → Log** to view the pairing URI, 8-character PIN (`XXXX-XXXX`), and server verify code.
+4. **Add users or issue a new PIN (GUI)**: open **Container Manager → Container → `keesync-server` → Action → Open Terminal → Create → Launch with command** and run:
+   - `/keesync-server -add-user <username>`
+   - `/keesync-server -pair-pin -user <username>`
+5. *(Optional)* If **DSM Firewall** is enabled, allow **TCP 8443** for your LAN subnet only (never port-forward on your router), and include `/volume1/docker/keesync` in **Hyper Backup**.
+
+#### Multi-User Management (hot-reloaded, no restart needed)
 
 ```shell
 docker exec keesync-server /keesync-server -add-user maria       # create user + print QR & PIN
@@ -136,11 +137,19 @@ make test             # run Go unit & race tests (server + desktop)
 make server           # build static keesync-server Linux binary
 make deb              # build Ubuntu .deb (keesync + keesync-ui)
 make dmg              # build macOS .dmg (keesync + KeeSync.app on macOS)
-make apk              # build Android 14-16 APK (Gradle 9.3.1 + Java 25)
+make apk              # build Android 14-16 APK (Gradle 9.9 + Java 25)
 make all              # test and build everything
 ```
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the HTTP v1 API and protocol specification.
+
+---
+
+## Support
+
+If you find KeeSync useful and would like to support its development, you can buy me a coffee on Ko-fi:
+
+[![Buy me a coffee on Ko-fi](https://img.shields.io/badge/Buy%20me%20a%20coffee-Ko--fi-FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/sisco70)
 
 ---
 

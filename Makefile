@@ -50,6 +50,7 @@ install-android: apk ## Build and install APK via adb on connected device
 
 docs: ## Regenerate adaptive light/dark architecture SVG from docs/architecture.d2 (requires d2)
 	d2 --layout elk --theme 1 --dark-theme 200 --pad 16 --scale 0.72 docs/architecture.d2 docs/architecture.svg
+	python3 docs/polish-svg.py docs/architecture.svg
 
 all: test server deb dmg apk ## Test and build server, Ubuntu .deb, macOS .dmg, and Android APK
 

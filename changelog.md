@@ -1,0 +1,17 @@
+# CHANGELOG
+
+### Unreleased
+- Added Semantic Versioning targets to `Makefile` (`version`, `bump-patch`, `bump-minor`, `bump-major`, `tag`) wired into `keesync-server -version`, `keesync` CLI/packages, and Android `versionName` / monotonically increasing `versionCode`.
+- Added a lightweight bottom-right **Support on Ko-fi** pill in both the Android app (`MainActivity.kt`) and the desktop Wails UI (`keesync-ui`).
+- Switched `README.md` to 100% pure Markdown with a horizontal adaptive light/dark logo banner (`docs/icons/keesync-banner.svg`), a single adaptive D2 architecture diagram (`docs/architecture.svg` with `make docs`), and dedicated Quick Start sections for Docker, Synology NAS, static binary (`systemd`), Ubuntu, macOS, and Android.
+- Fixed `keesync-ui` build (`isDaemonActive`), Dockerfile `COPY` JSON syntax, OkHttp 5 non-null response bodies, `defer Close()` error handling in `desktop/internal/client`, and redundant sync/Kotlin compiler warnings.
+- Added English package and API comments across server, desktop, and Android source files.
+
+### 0.1.1
+- Updated Go toolchain to `1.26+` across server and desktop.
+- Added Gradle Wrapper (`9.9.4`) to `android/` and made `Makefile` portable by removing local environment script dependencies.
+- Updated Android dependencies (`AGP 9.5.3`, `Kotlin 2.5.0`, `Compose BOM 2026.12.00`, `OkHttp 5.5.1`, `AndroidX Core 1.20.0`, `Lifecycle 2.11.1`, `Activity Compose 1.13.1`, `WorkManager 2.12.0`, `Coroutines 1.11.0`) and bumped `compileSdk` to `37.2` and `targetSdk` to `37`.
+- Added `.github/FUNDING.yml` and Ko-fi support links, D2 architecture diagram source (`docs/architecture.d2` + `docs/icons/`), and Synology NAS Container Manager GUI setup instructions.
+
+### 0.1.0
+- Initial KeeSync release: self-hosted LAN-only multi-user `keesync-server` (TLS 1.3 + X.509 certificate pinning, atomic CAS uploads, `history/` backups, `conflicts/` isolation, QR/PIN pairing), Android 14+ app with custom SAF `DocumentsProvider` for KeePassDX, and Ubuntu/macOS desktop daemon, CLI (`keepassxc-cli merge`), and native Wails v2 UI for KeePassXC.

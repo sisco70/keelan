@@ -1,6 +1,4 @@
-![KeeSync](docs/icons/keesync-logo.svg)
-
-# KeeSync
+![KeeSync](docs/icons/keesync-banner.svg)
 
 [![Version](https://img.shields.io/github/v/tag/sisco70/keesync?label=version&color=2e7d32)](https://github.com/sisco70/keesync/releases)
 [![Go](https://img.shields.io/badge/Go-1.26%2B-00ADD8?logo=go&logoColor=white)](https://go.dev/)

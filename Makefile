@@ -5,7 +5,7 @@ ADB     ?= $(shell command -v adb 2>/dev/null || echo "$(ANDROID_HOME)/platform-
 
 -include Makefile.local
 
-.PHONY: help version bump-patch bump-minor bump-major tag test server deb install-deb dmg apk apk-release install-android install-android-release docs all clean
+.PHONY: help version bump-patch bump-minor bump-major tag test server deb install-deb dmg apk apk-release install-android install-android-release all clean
 
 help: ## Show available targets
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z0-9_-]+:.*## / {printf "  \033[32m%-18s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -53,10 +53,6 @@ install-android: apk ## Build and install debug APK via adb on connected device
 
 install-android-release: apk-release ## Build and install release APK via adb on connected device
 	"$(ADB)" install -r android/app/build/outputs/apk/release/app-release.apk
-
-docs: ## Regenerate adaptive light/dark architecture SVG from docs/architecture.d2 (requires d2)
-	d2 --layout elk --theme 1 --dark-theme 200 --pad 16 --scale 0.72 docs/architecture.d2 docs/architecture.svg
-	python3 docs/polish-svg.py docs/architecture.svg
 
 all: test server deb dmg apk ## Test and build server, Ubuntu .deb, macOS .dmg, and Android APK
 

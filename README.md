@@ -222,8 +222,8 @@ make test             # run Go unit & race tests (server + desktop)
 make server           # build static keesync-server Linux binary
 make deb              # build Ubuntu .deb (keesync + keesync-ui)
 make dmg              # build macOS .dmg (keesync + KeeSync.app on macOS)
-make apk              # build Android 14-16 APK (Gradle 9.9 + Java 25)
-make docs             # regenerate architecture SVGs from docs/architecture.d2
+make apk              # build Android 14+ debug APK (Gradle 9.9 + Java 25)
+make apk-release      # build signed Android 14+ release APK
 make all              # test and build everything
 ```
 

@@ -1,6 +1,11 @@
 # CHANGELOG
 
 
+### 0.1.4
+- Fixed Synology DSM ACL preservation in `keesync-server` (`server/internal/store/store.go`): skipped redundant `fchmod(0600)` after `os.CreateTemp` so non-root host backups (e.g. `rsync`) can read `vault.kdbx`, `meta.json`, and `history/` files without `Permission denied`.
+- Replaced the D2 diagram pipeline with a lightweight standalone adaptive light/dark vector `docs/architecture.svg` (removing `docs/architecture.d2`, `docs/polish-svg.py`, unused icons, and `make docs`).
+- Updated `desktop/packaging/ubuntu/build-deb.sh` and `desktop/packaging/macos/build-dmg.sh` to clean previous `dist/` artifacts before each build and always remove temporary staging directories via `trap ... EXIT`.
+
 ### 0.1.3
 - Added Android 17 (API 37) `ACCESS_LOCAL_NETWORK` permission declaration and runtime request flow (`AndroidManifest.xml`, `MainActivity.kt`), automatically resuming QR, PIN, and URI pairing immediately after permission is granted.
 - Added signed Android release APK support in `android/app/build.gradle.kts` (reading credentials from `~/.config/keesync/keystore.properties` or `KEESYNC_*` environment variables outside the repository) and `apk-release` / `install-android-release` targets in `Makefile`.

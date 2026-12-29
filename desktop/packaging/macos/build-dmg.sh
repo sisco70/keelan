@@ -11,7 +11,8 @@ DESKTOP_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
 DIST_DIR="$SCRIPT_DIR/dist"
 STAGE_DIR="$DIST_DIR/dmg_root_${VERSION}_${ARCH}"
 
-rm -rf "$STAGE_DIR"
+rm -rf "$DIST_DIR"
+trap 'rm -rf "$STAGE_DIR"' EXIT
 mkdir -p "$STAGE_DIR"
 
 echo "Building keesync daemon/CLI for darwin/$ARCH..."

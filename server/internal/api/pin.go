@@ -30,6 +30,7 @@ type PinManager struct {
 	mu   sync.Mutex
 }
 
+// NewPinManager creates a PinManager backed by configDir/pair.pin.
 func NewPinManager(configDir string) *PinManager {
 	return &PinManager{path: filepath.Join(configDir, "pair.pin")}
 }
@@ -108,6 +109,7 @@ func (pm *PinManager) Consume(submitted string) (string, error) {
 	return rec.User, nil
 }
 
+// randomPin generates a cryptographically random 8-character PIN formatted as XXXX-XXXX.
 func randomPin() (string, error) {
 	buf := make([]byte, 8)
 	if _, err := rand.Read(buf); err != nil {
@@ -124,6 +126,7 @@ func randomPin() (string, error) {
 	return string(out), nil
 }
 
+// normalizePin uppercases and strips separators so user input matches regardless of hyphens or spaces.
 func normalizePin(s string) string {
 	s = strings.ToUpper(strings.TrimSpace(s))
 	s = strings.ReplaceAll(s, "-", "")

@@ -1,3 +1,5 @@
+// Package store provides per-vault mutex-serialized atomic storage, KDBX header validation,
+// automatic rolling history snapshots, and conflict isolation on disk.
 package store
 
 import (
@@ -83,6 +85,8 @@ func New(rootDir string, maxHistory int) (*Store, error) {
 	}, nil
 }
 
+// lockFor returns the per-vault mutex, creating it lazily so concurrent operations on
+// different databases never block one another.
 func (s *Store) lockFor(id string) *sync.Mutex {
 	s.muMap.Lock()
 	defer s.muMap.Unlock()
@@ -94,6 +98,7 @@ func (s *Store) lockFor(id string) *sync.Mutex {
 	return m
 }
 
+// ValidateVaultID ensures id is a safe path segment (1-64 alphanumeric, '-', or '_').
 func ValidateVaultID(id string) error {
 	if !validIDRe.MatchString(id) {
 		return ErrInvalidID
@@ -101,6 +106,7 @@ func ValidateVaultID(id string) error {
 	return nil
 }
 
+// ValidateKDBX checks the 4-byte KeePass 2.x magic signature before accepting an upload.
 func ValidateKDBX(data []byte) error {
 	if len(data) < 12 || !bytes.Equal(data[:4], kdbxMagic) {
 		return ErrInvalidKDBX

@@ -2,6 +2,7 @@ package net.guarnie.keesync.ui
 
 import android.Manifest
 import android.content.Intent
+import android.net.Uri
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -14,14 +15,13 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -71,7 +71,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontFamily
@@ -109,6 +114,11 @@ private enum class ServerReachability {
 private val KpBrandGreenDark = Color(0xFF6CAC4D)
 private val KpBrandGreenLight = Color(0xFF2E7D32)
 
+/**
+ * Main Material 3 Compose activity for KeeSync Android.
+ * Handles pairing (QR deep-link URI or short PIN), multi-database status, manual sync,
+ * and .kdbx import/export.
+ */
 class MainActivity : ComponentActivity() {
     private val incomingPairUri = mutableStateOf<String?>(null)
 
@@ -250,7 +260,7 @@ private fun KeeSyncScreen(
                 runCatching {
                     val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
                         ?: error("Unable to read selected file")
-                    store.importBytes(dbId, bytes).getOrThrow()
+                    store.importBytes(dbId, bytes).onFailure { throw it }
                     KpDocumentsProvider.notifyVaultChanged(context, dbId)
                     SyncLogger.log(context, "INFO", dbId, "Imported local .kdbx (${bytes.size} bytes)")
                     val report = SyncEngine(context).syncOne(dbId)
@@ -346,9 +356,15 @@ private fun KeeSyncScreen(
         val req = NetworkRequest.Builder()
             .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
             .build()
-        runCatching { cm?.registerNetworkCallback(req, callback) }
+        try {
+            cm?.registerNetworkCallback(req, callback)
+        } catch (_: Exception) {
+        }
         onDispose {
-            runCatching { cm?.unregisterNetworkCallback(callback) }
+            try {
+                cm?.unregisterNetworkCallback(callback)
+            } catch (_: Exception) {
+            }
         }
     }
 
@@ -373,14 +389,18 @@ private fun KeeSyncScreen(
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { padding ->
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
-                .padding(horizontal = 16.dp)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .padding(padding),
         ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 16.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
             if (config != null) {
                 val cfg = config!!
 
@@ -775,6 +795,21 @@ private fun KeeSyncScreen(
                     }
                 }
             }
+            Spacer(modifier = Modifier.height(52.dp))
+        }
+
+            KofiSupportPill(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 16.dp, bottom = 12.dp),
+                onClick = {
+                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://ko-fi.com/sisco70"))
+                    try {
+                        context.startActivity(intent)
+                    } catch (_: Exception) {
+                    }
+                },
+            )
         }
     }
 
@@ -1372,3 +1407,71 @@ private fun formatTime(epochMs: Long): String =
     DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
         .withZone(ZoneId.systemDefault())
         .format(Instant.ofEpochMilli(epochMs))
+
+/**
+ * Lightweight, coral-tinted Ko-fi support pill anchored in the bottom-right corner
+ * with a vector coffee-cup-and-heart icon drawn via Compose Canvas.
+ */
+@Composable
+private fun KofiSupportPill(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val isDark = isSystemInDarkTheme()
+    val kofiCoral = Color(0xFFFF5E5B)
+    val bgColor = if (isDark) Color(0xFF2B1B1B) else Color(0xFFFFF1F1)
+    val borderColor = kofiCoral.copy(alpha = if (isDark) 0.45f else 0.38f)
+    val textColor = if (isDark) Color(0xFFFF9B99) else Color(0xFFD63B38)
+
+    Surface(
+        modifier = modifier
+            .clip(RoundedCornerShape(999.dp))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(999.dp),
+        color = bgColor,
+        border = BorderStroke(1.dp, borderColor),
+        shadowElevation = 2.dp,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Canvas(modifier = Modifier.size(16.dp)) {
+                val w = size.width
+                val h = size.height
+                drawRoundRect(
+                    color = kofiCoral,
+                    topLeft = Offset(w * 0.08f, h * 0.22f),
+                    size = Size(w * 0.64f, h * 0.60f),
+                    cornerRadius = CornerRadius(w * 0.16f, w * 0.16f),
+                )
+                drawArc(
+                    color = kofiCoral,
+                    startAngle = -90f,
+                    sweepAngle = 180f,
+                    useCenter = false,
+                    topLeft = Offset(w * 0.56f, h * 0.30f),
+                    size = Size(w * 0.34f, h * 0.36f),
+                    style = Stroke(width = w * 0.12f),
+                )
+                val cx = w * 0.40f
+                val cy = h * 0.52f
+                val r = w * 0.13f
+                val heart = Path().apply {
+                    moveTo(cx, cy + r * 1.15f)
+                    cubicTo(cx - r * 1.6f, cy + r * 0.1f, cx - r * 1.3f, cy - r * 1.1f, cx, cy - r * 0.35f)
+                    cubicTo(cx + r * 1.3f, cy - r * 1.1f, cx + r * 1.6f, cy + r * 0.1f, cx, cy + r * 1.15f)
+                    close()
+                }
+                drawPath(path = heart, color = Color.White)
+            }
+            Text(
+                text = "Support on Ko-fi",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = textColor,
+            )
+        }
+    }
+}

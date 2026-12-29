@@ -1,3 +1,5 @@
+// Package api implements the KeeSync HTTP v1 REST API, bearer-token authentication,
+// and single-use short-PIN device pairing.
 package api
 
 import (
@@ -55,10 +57,12 @@ func NewServer(ms *store.MultiStore, um *users.Manager, maxBodyMB int64, pair ..
 	return s
 }
 
+// ServeHTTP implements http.Handler by delegating to the internal ServeMux.
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.mux.ServeHTTP(w, r)
 }
 
+// routes registers all unauthenticated bootstrap/health endpoints and authenticated vault endpoints.
 func (s *Server) routes() {
 	s.mux.HandleFunc("GET /v1/health", s.handleHealth)
 	s.mux.HandleFunc("GET /v1/cert", s.handleGetCert)
@@ -73,6 +77,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("DELETE /v1/vaults/{id}/conflicts/{name}", s.withAuth(s.handleDeleteConflict))
 }
 
+// withAuth enforces Bearer token authentication and attaches the resolved username to the request context.
 func (s *Server) withAuth(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		auth := r.Header.Get("Authorization")
@@ -91,6 +96,7 @@ func (s *Server) withAuth(next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
+// storeFor resolves the authenticated user's isolated vault Store from the request context.
 func (s *Server) storeFor(r *http.Request) (*store.Store, error) {
 	user, _ := r.Context().Value(ctxUserKey).(string)
 	if user == "" {
@@ -99,6 +105,7 @@ func (s *Server) storeFor(r *http.Request) (*store.Store, error) {
 	return s.stores.ForUser(user)
 }
 
+// handleHealth returns a lightweight unauthenticated liveness response for clients and Docker healthchecks.
 func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":      true,
@@ -106,6 +113,7 @@ func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request) {
 	})
 }
 
+// handleGetCert serves the server's leaf X.509 certificate in DER format for TOFU/pinned pairing.
 func (s *Server) handleGetCert(w http.ResponseWriter, _ *http.Request) {
 	if s.pair == nil || len(s.pair.CertDER) == 0 {
 		writeJSONError(w, http.StatusNotFound, "certificate endpoint not configured")
@@ -116,6 +124,7 @@ func (s *Server) handleGetCert(w http.ResponseWriter, _ *http.Request) {
 	_, _ = w.Write(s.pair.CertDER)
 }
 
+// handlePairExchange validates a single-use 8-character PIN and returns the user's bearer token and TLS pin metadata.
 func (s *Server) handlePairExchange(w http.ResponseWriter, r *http.Request) {
 	if s.pair == nil || s.pair.PinManager == nil {
 		writeJSONError(w, http.StatusNotFound, "PIN pairing not enabled")

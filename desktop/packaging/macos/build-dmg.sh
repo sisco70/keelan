@@ -15,7 +15,7 @@ rm -rf "$STAGE_DIR"
 mkdir -p "$STAGE_DIR"
 
 echo "Building keesync daemon/CLI for darwin/$ARCH..."
-(cd "$DESKTOP_DIR" && CGO_ENABLED=0 GOOS=darwin GOARCH="$ARCH" go build -trimpath -ldflags="-s -w" -o "$STAGE_DIR/keesync" ./cmd/keesync)
+(cd "$DESKTOP_DIR" && CGO_ENABLED=0 GOOS=darwin GOARCH="$ARCH" go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o "$STAGE_DIR/keesync" ./cmd/keesync)
 chmod 0755 "$STAGE_DIR/keesync"
 
 # Build native Wails v2 KeeSync.app bundle when running on macOS

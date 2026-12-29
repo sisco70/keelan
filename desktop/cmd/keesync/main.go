@@ -20,7 +20,8 @@ import (
 	"keesync/desktop/internal/syncer"
 )
 
-const version = "0.1.0"
+// version is injected at build time via -ldflags "-X main.version=...".
+var version = "0.1.0"
 
 func main() {
 	if len(os.Args) < 2 {

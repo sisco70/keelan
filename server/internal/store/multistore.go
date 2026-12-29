@@ -14,6 +14,7 @@ type MultiStore struct {
 	stores     map[string]*Store
 }
 
+// NewMulti creates a MultiStore rooted at rootDir with the given per-vault history retention limit.
 func NewMulti(rootDir string, maxHistory int) *MultiStore {
 	return &MultiStore{
 		rootDir:    rootDir,

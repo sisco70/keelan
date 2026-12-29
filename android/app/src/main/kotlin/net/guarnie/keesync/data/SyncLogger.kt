@@ -21,11 +21,12 @@ object SyncLogger {
         val ts = formatter.format(Instant.now())
         val entry = "$ts [$level] $tag: $message"
         synchronized(lock) {
-            runCatching {
+            try {
                 val file = File(context.filesDir, FILE_NAME)
                 val existing = if (file.exists()) file.readLines() else emptyList()
                 val updated = (existing + entry).takeLast(MAX_LINES)
                 file.writeText(updated.joinToString("\n") + "\n")
+            } catch (_: Exception) {
             }
         }
     }
@@ -35,7 +36,12 @@ object SyncLogger {
         if (!file.exists()) emptyList() else runCatching { file.readLines() }.getOrDefault(emptyList())
     }
 
-    fun clear(context: Context) = synchronized(lock) {
-        runCatching { File(context.filesDir, FILE_NAME).delete() }
+    fun clear(context: Context) {
+        synchronized(lock) {
+            try {
+                File(context.filesDir, FILE_NAME).delete()
+            } catch (_: Exception) {
+            }
+        }
     }
 }

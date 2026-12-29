@@ -1,5 +1,13 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
+// Derive versionName and a monotonically increasing versionCode from ../VERSION (SemVer).
+val appVersion: String = rootProject.file("../VERSION").takeIf { it.exists() }?.readText()?.trim() ?: "0.1.0"
+val appVersionCode: Int = appVersion.split(".").map { it.toIntOrNull() ?: 0 }.let { parts ->
+    parts.getOrElse(0) { 0 } * 10000 +
+        parts.getOrElse(1) { 1 } * 100 +
+        parts.getOrElse(2) { 0 }
+}
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -16,9 +24,10 @@ android {
     defaultConfig {
         applicationId = "net.guarnie.keesync"
         minSdk = 34
+        //noinspection EditedTargetSdkVersion
         targetSdk = 37
-        versionCode = 1
-        versionName = rootProject.file("../VERSION").takeIf { it.exists() }?.readText()?.trim() ?: "0.1.0"
+        versionCode = appVersionCode
+        versionName = appVersion
     }
 
     buildTypes {

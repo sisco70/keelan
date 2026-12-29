@@ -1,3 +1,4 @@
+// Package users manages isolated multi-user bearer tokens stored in users.json with mtime-based hot reload.
 package users
 
 import (
@@ -17,10 +18,10 @@ import (
 )
 
 var (
-	ErrInvalidUser = errors.New("invalid username (use 1-32 alphanumeric, '-', '_')")
-	ErrUserExists  = errors.New("user already exists")
+	ErrInvalidUser  = errors.New("invalid username (use 1-32 alphanumeric, '-', '_')")
+	ErrUserExists   = errors.New("user already exists")
 	ErrUserNotFound = errors.New("user not found")
-	validUserRe    = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_-]{0,31}$`)
+	validUserRe     = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_-]{0,31}$`)
 )
 
 type usersFile struct {
@@ -37,6 +38,7 @@ type Manager struct {
 	lastMtime time.Time
 }
 
+// NewManager creates a user Manager backed by configDir/users.json.
 func NewManager(configDir string) *Manager {
 	return &Manager{
 		path:   filepath.Join(configDir, "users.json"),
@@ -44,6 +46,7 @@ func NewManager(configDir string) *Manager {
 	}
 }
 
+// ValidateUsername verifies that name is a safe 1-32 character identifier.
 func ValidateUsername(name string) error {
 	if !validUserRe.MatchString(name) {
 		return ErrInvalidUser

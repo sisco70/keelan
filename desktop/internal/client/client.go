@@ -1,3 +1,5 @@
+// Package client provides a TLS 1.3 HTTP client with strict X.509 SHA-256 certificate pinning
+// for communicating with keesync-server.
 package client
 
 import (
@@ -24,6 +26,7 @@ var (
 	ErrConflict    = errors.New("conflict")
 )
 
+// VaultMeta mirrors the server's canonical metadata for a single .kdbx database.
 type VaultMeta struct {
 	ID             string    `json:"id"`
 	SHA256         string    `json:"sha256"`
@@ -33,6 +36,7 @@ type VaultMeta struct {
 	ConflictsCount int       `json:"conflicts_count"`
 }
 
+// ConflictInfo describes a pending conflict copy stored on keesync-server.
 type ConflictInfo struct {
 	Name       string    `json:"name"`
 	SHA256     string    `json:"sha256"`
@@ -41,6 +45,7 @@ type ConflictInfo struct {
 	DeviceName string    `json:"device_name,omitempty"`
 }
 
+// ConflictError is returned on HTTP 409 when the client's If-Match SHA-256 is stale.
 type ConflictError struct {
 	Current VaultMeta
 }
@@ -112,6 +117,11 @@ func (c *Client) newRequest(ctx context.Context, method, path string, body io.Re
 }
 
 // Health probes the server (fast LAN check).
+// closeQuietly closes an io.Closer while explicitly discarding the error (safe for read-only HTTP bodies/conns).
+func closeQuietly(c io.Closer) {
+	_ = c.Close()
+}
+
 func (c *Client) Health(ctx context.Context) error {
 	req, err := c.newRequest(ctx, http.MethodGet, "/v1/health", nil)
 	if err != nil {
@@ -121,7 +131,7 @@ func (c *Client) Health(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer closeQuietly(resp.Body)
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("health status %d", resp.StatusCode)
 	}
@@ -138,7 +148,7 @@ func (c *Client) ListVaults(ctx context.Context) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer closeQuietly(resp.Body)
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("list vaults status %d", resp.StatusCode)
 	}
@@ -167,7 +177,7 @@ func (c *Client) GetMeta(ctx context.Context, vaultID string) (VaultMeta, error)
 	if err != nil {
 		return VaultMeta{}, err
 	}
-	defer resp.Body.Close()
+	defer closeQuietly(resp.Body)
 	if resp.StatusCode == http.StatusNotFound {
 		return VaultMeta{}, ErrNotFound
 	}
@@ -194,7 +204,7 @@ func (c *Client) DownloadVault(ctx context.Context, vaultID, ifNoneMatch string)
 	if err != nil {
 		return nil, "", err
 	}
-	defer resp.Body.Close()
+	defer closeQuietly(resp.Body)
 	switch resp.StatusCode {
 	case http.StatusNotFound:
 		return nil, "", ErrNotFound
@@ -233,7 +243,7 @@ func (c *Client) UploadVault(ctx context.Context, vaultID string, data []byte, i
 	if err != nil {
 		return VaultMeta{}, err
 	}
-	defer resp.Body.Close()
+	defer closeQuietly(resp.Body)
 
 	if resp.StatusCode == http.StatusConflict {
 		var body struct {
@@ -266,7 +276,7 @@ func (c *Client) UploadConflict(ctx context.Context, vaultID string, data []byte
 	if err != nil {
 		return ConflictInfo{}, err
 	}
-	defer resp.Body.Close()
+	defer closeQuietly(resp.Body)
 	if resp.StatusCode != http.StatusCreated {
 		return ConflictInfo{}, fmt.Errorf("upload conflict status %d", resp.StatusCode)
 	}
@@ -286,7 +296,7 @@ func (c *Client) ListConflicts(ctx context.Context, vaultID string) ([]ConflictI
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer closeQuietly(resp.Body)
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("list conflicts status %d", resp.StatusCode)
 	}
@@ -308,7 +318,7 @@ func (c *Client) DownloadConflict(ctx context.Context, vaultID, name string) ([]
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer closeQuietly(resp.Body)
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("download conflict status %d", resp.StatusCode)
 	}
@@ -324,7 +334,7 @@ func (c *Client) DeleteConflict(ctx context.Context, vaultID, name string) error
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer closeQuietly(resp.Body)
 	if resp.StatusCode != http.StatusNoContent && resp.StatusCode != http.StatusNotFound {
 		return fmt.Errorf("delete conflict status %d", resp.StatusCode)
 	}
@@ -345,7 +355,7 @@ func ProbeServerFingerprint(host string, timeout time.Duration) (string, error) 
 	if err != nil {
 		return "", err
 	}
-	defer conn.Close()
+	defer closeQuietly(conn)
 	certs := conn.ConnectionState().PeerCertificates
 	if len(certs) == 0 {
 		return "", errors.New("server presented no certificate")
@@ -374,7 +384,7 @@ func ExchangePIN(ctx context.Context, host, expectedFingerprint, pin string) (*P
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer closeQuietly(resp.Body)
 	if resp.StatusCode != http.StatusOK {
 		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
 		return nil, fmt.Errorf("PIN exchange failed (HTTP %d): %s", resp.StatusCode, strings.TrimSpace(string(msg)))

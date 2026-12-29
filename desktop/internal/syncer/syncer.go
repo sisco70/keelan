@@ -1,3 +1,5 @@
+// Package syncer implements compare-and-swap (CAS) synchronization between local .kdbx files
+// and keesync-server, including atomic writes and keepassxc-cli conflict resolution.
 package syncer
 
 import (
@@ -18,6 +20,7 @@ import (
 
 var kdbxMagic = []byte{0x03, 0xd9, 0xa2, 0x9a}
 
+// SyncOutcome describes the result of synchronizing a single database.
 type SyncOutcome string
 
 const (
@@ -28,6 +31,7 @@ const (
 	OutcomeOffline  SyncOutcome = "offline"
 )
 
+// SyncResult captures the outcome, local/remote SHA-256 digests, and conflict metadata for a sync pass.
 type SyncResult struct {
 	DatabaseID    string
 	Outcome       SyncOutcome
@@ -37,11 +41,13 @@ type SyncResult struct {
 	PendingRemote int
 }
 
+// Syncer coordinates multi-database synchronization using a pinned HTTPS client and local config/state.
 type Syncer struct {
 	cfg *config.Config
 	cli *client.Client
 }
 
+// New creates a Syncer bound to the given desktop configuration.
 func New(cfg *config.Config) *Syncer {
 	return &Syncer{
 		cfg: cfg,
@@ -49,6 +55,7 @@ func New(cfg *config.Config) *Syncer {
 	}
 }
 
+// ConflictsDir returns the directory alongside localFile where downloaded conflict copies are stored.
 func (s *Syncer) ConflictsDir(localFile string) string {
 	return filepath.Join(filepath.Dir(localFile), "conflicts")
 }
@@ -137,7 +144,7 @@ func (s *Syncer) SyncDatabase(ctx context.Context, dbID string) (SyncResult, err
 		return SyncResult{DatabaseID: dbID, Outcome: OutcomePushed, LocalSHA256: meta.SHA256, RemoteSHA256: meta.SHA256}, nil
 	}
 
-	if !localExists && remoteExists {
+	if !localExists {
 		if err := s.pullToLocal(ctx, dbID, localFile, st); err != nil {
 			return SyncResult{}, err
 		}

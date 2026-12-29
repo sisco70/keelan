@@ -19,12 +19,15 @@ import (
 	"keesync/desktop/internal/syncer"
 )
 
+// App exposes desktop UI actions (pairing, sync, import/export, daemon control, logs) to the Wails frontend.
 type App struct {
 	ctx context.Context
 }
 
+// NewApp constructs a new Wails App binding instance.
 func NewApp() *App { return &App{} }
 
+// startup stores the Wails runtime context when the desktop window initializes.
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
 }
@@ -56,6 +59,7 @@ type ProbeView struct {
 	VerifyCode     string `json:"verifyCode"`
 }
 
+// GetStatus returns the current pairing status, server reachability, daemon state, and per-database metadata.
 func (a *App) GetStatus() StatusView {
 	cfg, err := config.LoadConfig()
 	if err != nil {
@@ -107,7 +111,7 @@ func (a *App) GetStatus() StatusView {
 		DeviceName:   cfg.DeviceName,
 		DefaultDir:   cfg.EffectiveDefaultDir(),
 		Reachable:    reachable,
-		DaemonActive: isSystemdDaemonActive(),
+		DaemonActive: isDaemonActive(),
 		Databases:    dbs,
 	}
 }
@@ -352,6 +356,14 @@ func (a *App) ClearLogs() {
 	config.ClearLogs()
 }
 
+// OpenURL opens a trusted HTTPS link in the operating system's default browser.
+func (a *App) OpenURL(rawURL string) {
+	if strings.HasPrefix(rawURL, "https://") {
+		runtime.BrowserOpenURL(a.ctx, rawURL)
+	}
+}
+
+// ToggleDaemon starts or stops the background sync daemon via launchd (macOS) or systemd --user (Linux).
 func (a *App) ToggleDaemon() (bool, error) {
 	if goruntime.GOOS == "darwin" {
 		home, _ := os.UserHomeDir()
@@ -372,6 +384,7 @@ func (a *App) ToggleDaemon() (bool, error) {
 	return isDaemonActive(), err
 }
 
+// isDaemonActive checks whether the background keesync service is currently running.
 func isDaemonActive() bool {
 	if goruntime.GOOS == "darwin" {
 		return exec.Command("launchctl", "list", "net.guarnie.keesync").Run() == nil

@@ -28,7 +28,11 @@ import (
 
 const defaultPort = "8443"
 
+// version is injected at build time via -ldflags "-X main.version=...".
+var version = "0.1.0"
+
 func main() {
+	showVersion := flag.Bool("version", false, "print server version and exit")
 	healthcheck := flag.Bool("healthcheck", false, "run container healthcheck against local server")
 	printPairOnly := flag.Bool("pair", false, "print compact pairing QR code and URI for -user, then exit")
 	issuePinOnly := flag.Bool("pair-pin", false, "generate a single-use 5-minute pairing PIN for -user, then exit")
@@ -36,6 +40,11 @@ func main() {
 	listUsers := flag.Bool("list-users", false, "list all configured users")
 	targetUser := flag.String("user", "", "target username for -pair / -pair-pin (defaults to KP_DEFAULT_USER or 'default')")
 	flag.Parse()
+
+	if *showVersion {
+		fmt.Println("keesync-server", version)
+		return
+	}
 
 	dataDir := envOr("KP_DATA_DIR", "/data")
 	listenAddr := envOr("KP_LISTEN_ADDR", ":"+defaultPort)

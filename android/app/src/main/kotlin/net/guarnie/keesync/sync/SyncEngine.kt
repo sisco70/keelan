@@ -10,6 +10,7 @@ import net.guarnie.keesync.net.VaultApiClient
 import net.guarnie.keesync.provider.KpDocumentsProvider
 import java.io.IOException
 
+/** Result status of an Android database synchronization attempt. */
 enum class SyncOutcome {
     NOT_CONFIGURED,
     OUTSIDE_LAN,
@@ -20,12 +21,17 @@ enum class SyncOutcome {
     ERROR,
 }
 
+/** Per-database outcome returned by [SyncEngine] to callers and UI snackbars. */
 data class SyncReport(
     val databaseId: String = "",
     val outcome: SyncOutcome,
     val message: String = "",
 )
 
+/**
+ * Coordinates zero-battery LAN-only compare-and-swap (CAS) synchronization between
+ * the local [VaultStore] and `keesync-server`.
+ */
 class SyncEngine(private val context: Context) {
 
     private val prefs = CryptoPrefs(context)
@@ -85,6 +91,7 @@ class SyncEngine(private val context: Context) {
         return syncSingleWithApi(api, dbId, silentOutsideLan = false)
     }
 
+    /** Queries the server for all database IDs belonging to the paired user. */
     fun discoverServerDatabases(): Result<List<String>> = runCatching {
         val cfg = prefs.loadConfig() ?: error("Not paired")
         require(LanDetector.isOnHomeLan(context, cfg.subnet)) { "Connect to local Wi-Fi first" }
@@ -105,7 +112,7 @@ class SyncEngine(private val context: Context) {
             return SyncReport(dbId, SyncOutcome.UP_TO_DATE, "No database yet")
         }
 
-        if (localBytes == null && remoteMeta != null) {
+        if (localBytes == null) {
             val (bytes, sha) = api.downloadVault(dbId)
                 ?: return SyncReport(dbId, SyncOutcome.ERROR, "Download failed")
             store.saveRemoteVault(dbId, bytes, sha)
@@ -114,7 +121,7 @@ class SyncEngine(private val context: Context) {
             return SyncReport(dbId, SyncOutcome.PULLED, "Downloaded from server")
         }
 
-        if (localBytes != null && remoteMeta == null) {
+        if (remoteMeta == null) {
             return when (val res = api.putVault(dbId, localBytes, "*")) {
                 is PutResult.Success -> {
                     store.markPushed(dbId, res.meta.sha256)
@@ -128,8 +135,8 @@ class SyncEngine(private val context: Context) {
             }
         }
 
-        val localHash = VaultStore.sha256Hex(localBytes!!)
-        val remoteSha = remoteMeta!!.sha256
+        val localHash = VaultStore.sha256Hex(localBytes)
+        val remoteSha = remoteMeta.sha256
 
         if (localHash == remoteSha) {
             if (state.pendingPush || state.baseSha256 != localHash) {

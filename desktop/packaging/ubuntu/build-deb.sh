@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-VERSION="${1:-0.1.0}"
+VERSION="${1:-$(cat "$(cd "$(dirname "$0")/../../.." && pwd)/VERSION" 2>/dev/null || echo 0.1.0)}"
 ARCH="${2:-amd64}"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 DESKTOP_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
@@ -16,7 +16,7 @@ mkdir -p "$STAGE_DIR/DEBIAN" \
          "$STAGE_DIR/usr/share/icons/hicolor/scalable/apps"
 
 echo "Building keesync daemon/CLI for linux/$ARCH..."
-(cd "$DESKTOP_DIR" && CGO_ENABLED=0 GOOS=linux GOARCH="$ARCH" go build -trimpath -ldflags="-s -w" -o "$STAGE_DIR/usr/bin/keesync" ./cmd/keesync)
+(cd "$DESKTOP_DIR" && CGO_ENABLED=0 GOOS=linux GOARCH="$ARCH" go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o "$STAGE_DIR/usr/bin/keesync" ./cmd/keesync)
 chmod 0755 "$STAGE_DIR/usr/bin/keesync"
 
 echo "Building keesync-ui (Wails v2 native GTK/WebKitGTK) for linux/$ARCH..."

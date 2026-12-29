@@ -11,7 +11,6 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
-import java.io.IOException
 import java.net.InetSocketAddress
 import java.security.KeyStore
 import java.security.MessageDigest
@@ -26,6 +25,7 @@ import javax.net.ssl.SSLSocket
 import javax.net.ssl.TrustManagerFactory
 import javax.net.ssl.X509TrustManager
 
+/** Leaf certificate details fetched during short-PIN server probing before user confirmation. */
 data class ProbedServerCert(
     val normalizedHost: String,
     val fingerprintHex: String,
@@ -33,12 +33,14 @@ data class ProbedServerCert(
     val certDerBase64: String,
 )
 
+/** Credentials and network metadata returned after redeeming a single-use pairing PIN. */
 data class PinExchangeResult(
     val token: String,
     val subnet: String,
     val fingerprintHex: String,
 )
 
+/** Canonical metadata for a single database on `keesync-server`. */
 data class RemoteMeta(
     val id: String,
     val sha256: String,
@@ -47,6 +49,7 @@ data class RemoteMeta(
     val conflictsCount: Int,
 )
 
+/** Outcome of a conditional `PUT /v1/vaults/{id}` upload with `If-Match`. */
 sealed class PutResult {
     data class Success(val meta: RemoteMeta) : PutResult()
     data class Conflict(val current: RemoteMeta) : PutResult()
@@ -72,6 +75,7 @@ class VaultApiClient(
         .writeTimeout(readTimeoutMs, TimeUnit.MILLISECONDS)
         .build()
 
+    /** Performs an unauthenticated liveness check against `/v1/health`. */
     fun health(): Boolean {
         val req = Request.Builder().url("$baseUrl/v1/health").get().build()
         return runCatching {
@@ -79,11 +83,12 @@ class VaultApiClient(
         }.getOrDefault(false)
     }
 
+    /** Returns all database IDs available on the server for the authenticated user. */
     fun listVaults(): List<String> {
         val req = authBuilder("$baseUrl/v1/vaults").get().build()
         client.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) error("listVaults failed: HTTP ${resp.code}")
-            val arr = JSONObject(resp.body?.string().orEmpty()).optJSONArray("vaults") ?: return emptyList()
+            val arr = JSONObject(resp.body.string()).optJSONArray("vaults") ?: return emptyList()
             return buildList {
                 for (i in 0 until arr.length()) {
                     val id = arr.getJSONObject(i).optString("id", "").trim()
@@ -93,12 +98,13 @@ class VaultApiClient(
         }
     }
 
+    /** Fetches the server's current SHA-256 and metadata for [vaultId], or null on 404. */
     fun getMeta(vaultId: String): RemoteMeta? {
         val req = authBuilder("$baseUrl/v1/vaults/$vaultId/meta").get().build()
         client.newCall(req).execute().use { resp ->
             if (resp.code == 404) return null
             if (!resp.isSuccessful) error("getMeta failed: HTTP ${resp.code}")
-            return parseMeta(JSONObject(resp.body?.string().orEmpty()))
+            return parseMeta(JSONObject(resp.body.string()))
         }
     }
 
@@ -107,7 +113,7 @@ class VaultApiClient(
         client.newCall(req).execute().use { resp ->
             if (resp.code == 404) return null
             if (!resp.isSuccessful) error("download failed: HTTP ${resp.code}")
-            val bytes = resp.body?.bytes() ?: error("empty response body")
+            val bytes = resp.body.bytes()
             val sha = resp.header("ETag")?.trim('"')?.ifBlank { null }
                 ?: VaultStore.sha256Hex(bytes)
             return bytes to sha
@@ -122,7 +128,7 @@ class VaultApiClient(
             .build()
 
         client.newCall(req).execute().use { resp ->
-            val bodyStr = resp.body?.string().orEmpty()
+            val bodyStr = resp.body.string()
             return when (resp.code) {
                 200 -> PutResult.Success(parseMeta(JSONObject(bodyStr)))
                 409 -> {
@@ -141,7 +147,7 @@ class VaultApiClient(
             .build()
 
         client.newCall(req).execute().use { resp ->
-            val bodyStr = resp.body?.string().orEmpty()
+            val bodyStr = resp.body.string()
             if (!resp.isSuccessful) error("uploadConflict failed: HTTP ${resp.code}")
             return JSONObject(bodyStr).getString("name")
         }
@@ -274,7 +280,7 @@ class VaultApiClient(
                 .build()
 
             cli.newCall(req).execute().use { resp ->
-                val text = resp.body?.string().orEmpty()
+                val text = resp.body.string()
                 if (!resp.isSuccessful) {
                     val errMsg = runCatching { JSONObject(text).optString("error") }.getOrNull()
                         ?.ifBlank { null } ?: "HTTP ${resp.code}"

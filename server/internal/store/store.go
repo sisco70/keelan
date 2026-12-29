@@ -493,9 +493,14 @@ func atomicWriteFile(path string, data []byte, perm os.FileMode) error {
 		}
 	}()
 
-	if err := tmp.Chmod(perm); err != nil {
-		_ = tmp.Close()
-		return err
+	// os.CreateTemp already creates the file with mode 0600. Calling fchmod(0600)
+	// again is redundant on standard Linux and strips inherited ACLs on Synology DSM
+	// shared folders, breaking non-root host backups (e.g. rsync).
+	if perm != 0o600 {
+		if err := tmp.Chmod(perm); err != nil {
+			_ = tmp.Close()
+			return err
+		}
 	}
 	if _, err := tmp.Write(data); err != nil {
 		_ = tmp.Close()

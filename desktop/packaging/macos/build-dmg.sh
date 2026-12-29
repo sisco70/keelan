@@ -24,7 +24,7 @@ if [ "$(uname -s)" = "Darwin" ]; then
   APP_BUNDLE="$STAGE_DIR/KeeSync.app"
   mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources"
 
-  (cd "$DESKTOP_DIR" && CGO_ENABLED=1 GOOS=darwin GOARCH="$ARCH" go build -tags "desktop,production" -trimpath -ldflags="-s -w" -o "$APP_BUNDLE/Contents/MacOS/KeeSync" ./cmd/keesync-ui)
+  (cd "$DESKTOP_DIR" && CGO_ENABLED=1 CGO_LDFLAGS="-framework UniformTypeIdentifiers" GOOS=darwin GOARCH="$ARCH" go build -tags "desktop,production" -trimpath -ldflags="-s -w" -o "$APP_BUNDLE/Contents/MacOS/KeeSync" ./cmd/keesync-ui)
   chmod 0755 "$APP_BUNDLE/Contents/MacOS/KeeSync"
 
   cat > "$APP_BUNDLE/Contents/Info.plist" <<EOF

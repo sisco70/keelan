@@ -245,8 +245,18 @@
   <div id="modalRoot"></div>
   <div id="toast" class="toast hidden"></div>
 
+  <script type="module">
+    import * as Wails from "/wails/runtime.js";
+    window.__wailsCall = Wails.Call.ByName;
+    window.dispatchEvent(new Event("wails:ready"));
+  </script>
   <script>
-    const App = () => window.go.main.App;
+    const appProxy = new Proxy({}, {
+      get(_, prop) {
+        return (...args) => window.__wailsCall(`main.App.${String(prop)}`, ...args);
+      }
+    });
+    const App = () => appProxy;
     let state = null;
     let openMenuId = null;
     let showUriPair = false;
@@ -677,7 +687,11 @@
     }
 
     document.addEventListener("click", () => { if (openMenuId) { openMenuId = null; render(); } });
-    refresh();
+    if (window.__wailsCall) {
+      refresh();
+    } else {
+      window.addEventListener("wails:ready", refresh, { once: true });
+    }
   </script>
 </body>
 </html>

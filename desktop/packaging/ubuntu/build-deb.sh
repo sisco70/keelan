@@ -20,8 +20,8 @@ echo "Building keesync daemon/CLI for linux/$ARCH..."
 (cd "$DESKTOP_DIR" && CGO_ENABLED=0 GOOS=linux GOARCH="$ARCH" go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o "$STAGE_DIR/usr/bin/keesync" ./cmd/keesync)
 chmod 0755 "$STAGE_DIR/usr/bin/keesync"
 
-echo "Building keesync-ui (Wails v2 native GTK/WebKitGTK) for linux/$ARCH..."
-(cd "$DESKTOP_DIR" && CGO_ENABLED=1 go build -tags "desktop,production,webkit2_41" -trimpath -ldflags="-s -w" -o "$STAGE_DIR/usr/bin/keesync-ui" ./cmd/keesync-ui)
+echo "Building keesync-ui (Wails v3 native GTK/WebKitGTK) for linux/$ARCH..."
+(cd "$DESKTOP_DIR" && CGO_ENABLED=1 go build -tags "production,gtk3" -trimpath -ldflags="-s -w" -o "$STAGE_DIR/usr/bin/keesync-ui" ./cmd/keesync-ui)
 chmod 0755 "$STAGE_DIR/usr/bin/keesync-ui"
 
 cp "$SCRIPT_DIR/keesync.service" "$STAGE_DIR/usr/lib/systemd/user/keesync.service"

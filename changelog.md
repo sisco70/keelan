@@ -1,6 +1,10 @@
 # CHANGELOG
 
 
+### 0.1.6
+- Upgraded desktop GUI (`keesync-ui`) from Wails v2 to **Wails `v3.2.0`** (`application.New`, Wails v3 service bindings, native `Dialog`/`Browser` managers, `/wails/runtime.js` ES module calls, and `-tags gtk3` for Ubuntu 24+ WebKitGTK 4.1).
+- Documented macOS Gatekeeper quarantine removal (`xattr -dr com.apple.quarantine /Applications/KeeSync.app`) for ad-hoc signed GitHub Release `.dmg` builds in `README.md`.
+
 ### 0.1.5
 - Simplified macOS `.dmg` layout to standard drag-and-drop (`KeeSync.app` + `Applications` only), bundling `keesync` inside `KeeSync.app/Contents/MacOS/` and removing loose helper scripts/files.
 - Added native Retina macOS app icon (`KeeSync.icns` generated from `desktop/packaging/macos/icon.png`) to `KeeSync.app`.

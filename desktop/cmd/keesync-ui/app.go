@@ -12,28 +12,34 @@ import (
 	"strings"
 	"time"
 
-	"github.com/wailsapp/wails/v2/pkg/runtime"
+	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"keesync/desktop/internal/client"
 	"keesync/desktop/internal/config"
 	"keesync/desktop/internal/syncer"
 )
 
-// App exposes desktop UI actions (pairing, sync, import/export, daemon control, logs) to the Wails frontend.
+// App exposes desktop UI actions (pairing, sync, import/export, daemon control, logs) to the Wails v3 frontend.
 type App struct {
-	ctx context.Context
+	ctx   context.Context
+	wails *application.App
 }
 
-// NewApp constructs a new Wails App binding instance.
-func NewApp() *App { return &App{} }
+// NewApp constructs a new Wails App service instance.
+func NewApp() *App { return &App{ctx: context.Background()} }
 
-// startup stores the Wails runtime context when the desktop window initializes
-// and, on macOS, auto-registers the bundled LaunchAgent once KeeSync.app is installed.
-func (a *App) startup(ctx context.Context) {
+func (a *App) setWailsApp(w *application.App) {
+	a.wails = w
+}
+
+// ServiceStartup is called by Wails v3 when the application initializes.
+// On macOS, it auto-registers the bundled LaunchAgent once KeeSync.app is installed.
+func (a *App) ServiceStartup(ctx context.Context, _ application.ServiceOptions) error {
 	a.ctx = ctx
 	if goruntime.GOOS == "darwin" {
 		ensureMacOSLaunchAgent(true)
 	}
+	return nil
 }
 
 type DBView struct {
@@ -121,10 +127,11 @@ func (a *App) GetStatus() StatusView {
 }
 
 func (a *App) ChooseFolder() (string, error) {
-	dir, err := runtime.OpenDirectoryDialog(a.ctx, runtime.OpenDialogOptions{
-		Title: "Choose local KeePass folder",
-	})
-	return dir, err
+	return a.wails.Dialog.OpenFile().
+		SetTitle("Choose local KeePass folder").
+		CanChooseDirectories(true).
+		CanChooseFiles(false).
+		PromptForSingleSelection()
 }
 
 func (a *App) ProbeServer(rawHost string) (ProbeView, error) {
@@ -309,13 +316,11 @@ func (a *App) ImportDatabase(dbID string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	src, err := runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{
-		Title: "Import from .kdbx",
-		Filters: []runtime.FileFilter{
-			{DisplayName: "KeePass Database (*.kdbx)", Pattern: "*.kdbx"},
-			{DisplayName: "All Files (*.*)", Pattern: "*"},
-		},
-	})
+	src, err := a.wails.Dialog.OpenFile().
+		SetTitle("Import from .kdbx").
+		AddFilter("KeePass Database (*.kdbx)", "*.kdbx").
+		AddFilter("All Files (*.*)", "*").
+		PromptForSingleSelection()
 	if err != nil || src == "" {
 		return "", err
 	}
@@ -331,13 +336,11 @@ func (a *App) ExportDatabase(dbID string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	dst, err := runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{
-		Title:           "Export to .kdbx",
-		DefaultFilename: dbID + "-backup.kdbx",
-		Filters: []runtime.FileFilter{
-			{DisplayName: "KeePass Database (*.kdbx)", Pattern: "*.kdbx"},
-		},
-	})
+	dst, err := a.wails.Dialog.SaveFile().
+		SetMessage("Export to .kdbx").
+		SetFilename(dbID + "-backup.kdbx").
+		AddFilter("KeePass Database (*.kdbx)", "*.kdbx").
+		PromptForSingleSelection()
 	if err != nil || dst == "" {
 		return "", err
 	}
@@ -363,7 +366,7 @@ func (a *App) ClearLogs() {
 // OpenURL opens a trusted HTTPS link in the operating system's default browser.
 func (a *App) OpenURL(rawURL string) {
 	if strings.HasPrefix(rawURL, "https://") {
-		runtime.BrowserOpenURL(a.ctx, rawURL)
+		_ = a.wails.Browser.OpenURL(rawURL)
 	}
 }
 

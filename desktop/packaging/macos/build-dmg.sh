@@ -16,14 +16,14 @@ trap 'rm -rf "$STAGE_DIR"' EXIT
 mkdir -p "$STAGE_DIR"
 
 if [ "$(uname -s)" = "Darwin" ]; then
-  echo "Building native KeeSync.app (Wails v2 WKWebView + bundled keesync daemon) for darwin/$ARCH..."
+  echo "Building native KeeSync.app (Wails v3 WKWebView + bundled keesync daemon) for darwin/$ARCH..."
   APP_BUNDLE="$STAGE_DIR/KeeSync.app"
   mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources"
 
   (cd "$DESKTOP_DIR" && CGO_ENABLED=0 GOOS=darwin GOARCH="$ARCH" go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o "$APP_BUNDLE/Contents/MacOS/keesync" ./cmd/keesync)
   chmod 0755 "$APP_BUNDLE/Contents/MacOS/keesync"
 
-  (cd "$DESKTOP_DIR" && CGO_ENABLED=1 CGO_LDFLAGS="-framework UniformTypeIdentifiers" GOOS=darwin GOARCH="$ARCH" go build -tags "desktop,production" -trimpath -ldflags="-s -w" -o "$APP_BUNDLE/Contents/MacOS/KeeSync" ./cmd/keesync-ui)
+  (cd "$DESKTOP_DIR" && CGO_ENABLED=1 CGO_LDFLAGS="-framework UniformTypeIdentifiers" GOOS=darwin GOARCH="$ARCH" go build -tags "production" -trimpath -ldflags="-s -w" -o "$APP_BUNDLE/Contents/MacOS/KeeSync" ./cmd/keesync-ui)
   chmod 0755 "$APP_BUNDLE/Contents/MacOS/KeeSync"
 
   # Generate native Retina KeeSync.icns from icon.png

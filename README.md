@@ -145,6 +145,7 @@ make dmg
 - **Install & pair**:
   - Mount `desktop/packaging/macos/dist/keesync_<version>_macos_arm64.dmg`.
   - Drag **KeeSync.app** to **Applications** and open it: the bundled `launchd` background daemon (`net.guarnie.keesync`) is registered and started automatically without `sudo`.
+  - *(If macOS reports the downloaded ad-hoc signed app as "damaged", clear the browser quarantine flag once: `xattr -dr com.apple.quarantine /Applications/KeeSync.app`.)*
   - Pair with your server in **KeeSync** and open your synced `.kdbx` files in **KeePassXC**.
 
 #### Android 14+ *(Phone / Tablet)*

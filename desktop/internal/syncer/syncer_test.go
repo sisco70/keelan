@@ -59,7 +59,7 @@ func makeSelfSignedTLS(t *testing.T) (tls.Certificate, string) {
 
 func TestParsePairingURI(t *testing.T) {
 	fp := strings.Repeat("a", 64)
-	info, err := config.ParsePairingURI("keelan://pair?host=192.168.1.50:8443&fp=" + fp + "&token=secret&subnet=192.168.1.0/24")
+	info, err := config.ParsePairingURI("keelan://pair?h=192.168.1.50:8443&f=" + fp + "&t=secret&s=192.168.1.0/24")
 	if err != nil {
 		t.Fatalf("ParsePairingURI failed: %v", err)
 	}

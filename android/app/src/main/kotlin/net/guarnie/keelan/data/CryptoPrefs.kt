@@ -29,7 +29,7 @@ data class ServerConfig(
 }
 
 /**
- * Intermediate result from parsing a compact or legacy keelan://pair URI.
+ * Intermediate result from parsing a compact keelan://pair URI.
  * If certDerBase64 is empty (compact QR), the caller fetches & verifies the server cert against fingerprint.
  */
 data class ParsedPairingUri(
@@ -191,10 +191,10 @@ class CryptoPrefs(context: Context) {
             require(uri.scheme == "keelan" && uri.host == "pair") {
                 "URI must start with keelan://pair?"
             }
-            val hostRaw = (uri.getQueryParameter("h") ?: uri.getQueryParameter("host")).orEmpty().trim()
-            val fpRaw = (uri.getQueryParameter("f") ?: uri.getQueryParameter("fp")).orEmpty().trim()
-            val token = (uri.getQueryParameter("t") ?: uri.getQueryParameter("token")).orEmpty().trim()
-            val subnet = (uri.getQueryParameter("s") ?: uri.getQueryParameter("subnet")).orEmpty().trim()
+            val hostRaw = uri.getQueryParameter("h").orEmpty().trim()
+            val fpRaw = uri.getQueryParameter("f").orEmpty().trim()
+            val token = uri.getQueryParameter("t").orEmpty().trim()
+            val subnet = uri.getQueryParameter("s").orEmpty().trim()
             val certParam = uri.getQueryParameter("cert").orEmpty().trim()
 
             val host = normalizeHost(hostRaw)

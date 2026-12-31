@@ -38,8 +38,6 @@ Section: utils
 Priority: optional
 Architecture: ${ARCH}
 Depends: libgtk-3-0t64 | libgtk-3-0, libwebkit2gtk-4.1-0
-Replaces: kp-sync, keesync
-Conflicts: kp-sync, keesync
 Maintainer: KeeLan <noreply@guarnie.net>
 Description: Fast LAN-only KeePass (.kdbx) sync daemon, CLI, and native GUI
  Includes keelan (silent systemd --user background daemon & CLI) and keelan-ui

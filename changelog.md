@@ -1,6 +1,9 @@
 # CHANGELOG
 
 
+### Unreleased
+- Removed legacy backwards-compatibility code (`kp-sync`/`keesync` `.deb` `Replaces`/`Conflicts`, legacy single-DB config/state migration fields, and legacy verbose pairing URI parameters).
+
 ### 0.3.0
 - Renamed the project from **KeeSync** to **KeeLan** across server (`keelan-server`), desktop (`keelan`, `keelan-ui`), Android (`net.guarnie.keelan`), pairing URIs (`keelan://pair?...`), config directories (`~/.config/keelan/`), packaging, CI/CD, and documentation.
 - Added `keesync` to `Replaces`/`Conflicts` in the Ubuntu `.deb` package (`desktop/packaging/ubuntu/build-deb.sh`) for seamless upgrades from previous `keesync` installations.

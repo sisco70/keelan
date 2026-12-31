@@ -28,10 +28,6 @@ type Config struct {
 	DefaultDir  string            `json:"default_dir,omitempty"`
 	Databases   map[string]string `json:"databases"` // dbID -> local .kdbx path
 	DeviceName  string            `json:"device_name"`
-
-	// Legacy single-DB fields kept only for seamless migration of existing config.json.
-	VaultID   string `json:"vault_id,omitempty"`
-	LocalFile string `json:"local_file,omitempty"`
 }
 
 // DBState tracks sync baseline and conflict status for a single database.
@@ -44,10 +40,6 @@ type DBState struct {
 // State tracks per-database sync state.
 type State struct {
 	Databases map[string]DBState `json:"databases"`
-
-	// Legacy single-DB fields for migration.
-	BaseSHA256 string    `json:"base_sha256,omitempty"`
-	LastSyncAt time.Time `json:"last_sync_at,omitempty"`
 }
 
 // PairingInfo represents the parsed keelan://pair?... URI.
@@ -72,7 +64,7 @@ func NormalizeHost(raw string) string {
 	return net.JoinHostPort(strings.Trim(h, "[]"), DefaultPort)
 }
 
-// ParsePairingURI parses both compact (h/f/t/s) and legacy (host/fp/token/subnet) keelan://pair URIs.
+// ParsePairingURI parses a compact keelan://pair?h=...&f=...&t=...&s=... URI.
 func ParsePairingURI(raw string) (*PairingInfo, error) {
 	u, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil {
@@ -82,10 +74,10 @@ func ParsePairingURI(raw string) (*PairingInfo, error) {
 		return nil, errors.New("pairing uri must start with keelan://pair?")
 	}
 	q := u.Query()
-	host := NormalizeHost(firstNonEmpty(q.Get("h"), q.Get("host")))
-	fpRaw := strings.TrimSpace(firstNonEmpty(q.Get("f"), q.Get("fp")))
-	token := strings.TrimSpace(firstNonEmpty(q.Get("t"), q.Get("token")))
-	subnet := strings.TrimSpace(firstNonEmpty(q.Get("s"), q.Get("subnet")))
+	host := NormalizeHost(q.Get("h"))
+	fpRaw := strings.TrimSpace(q.Get("f"))
+	token := strings.TrimSpace(q.Get("t"))
+	subnet := strings.TrimSpace(q.Get("s"))
 
 	fpHex, err := decodeFingerprintToHex(fpRaw)
 	if err != nil {
@@ -112,13 +104,6 @@ func decodeFingerprintToHex(raw string) (string, error) {
 		return hex.EncodeToString(b), nil
 	}
 	return "", errors.New("invalid certificate fingerprint in pairing uri")
-}
-
-func firstNonEmpty(a, b string) string {
-	if strings.TrimSpace(a) != "" {
-		return a
-	}
-	return b
 }
 
 // SortedDatabaseIDs returns configured database IDs in stable alphabetical order.
@@ -195,11 +180,6 @@ func SaveConfig(cfg *Config) error {
 	if clean.Databases == nil {
 		clean.Databases = map[string]string{}
 	}
-	if clean.VaultID != "" && clean.LocalFile != "" && len(clean.Databases) == 0 {
-		clean.Databases[clean.VaultID] = clean.LocalFile
-	}
-	clean.VaultID = ""
-	clean.LocalFile = ""
 	b, err := json.MarshalIndent(&clean, "", "  ")
 	if err != nil {
 		return err
@@ -223,9 +203,6 @@ func LoadConfig() (*Config, error) {
 	cfg.Host = NormalizeHost(cfg.Host)
 	if cfg.Databases == nil {
 		cfg.Databases = map[string]string{}
-	}
-	if cfg.VaultID != "" && cfg.LocalFile != "" && len(cfg.Databases) == 0 {
-		cfg.Databases[cfg.VaultID] = cfg.LocalFile
 	}
 	return &cfg, nil
 }
@@ -276,10 +253,6 @@ func LoadState() (*State, error) {
 	}
 	if st.Databases == nil {
 		st.Databases = map[string]DBState{}
-	}
-	if st.BaseSHA256 != "" && len(st.Databases) == 0 {
-		st.Databases["main"] = DBState{BaseSHA256: st.BaseSHA256, LastSyncAt: st.LastSyncAt}
-		st.BaseSHA256 = ""
 	}
 	return &st, nil
 }

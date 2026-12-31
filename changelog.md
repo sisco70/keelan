@@ -1,6 +1,12 @@
 # CHANGELOG
 
 
+### 0.3.0
+- Renamed the project from **KeeSync** to **KeeLan** across server (`keelan-server`), desktop (`keelan`, `keelan-ui`), Android (`net.guarnie.keelan`), pairing URIs (`keelan://pair?...`), config directories (`~/.config/keelan/`), packaging, CI/CD, and documentation.
+- Added `keesync` to `Replaces`/`Conflicts` in the Ubuntu `.deb` package (`desktop/packaging/ubuntu/build-deb.sh`) for seamless upgrades from previous `keesync` installations.
+- Improved `make apk-release` to prompt securely for the Android keystore password when neither `KEELAN_STORE_PASSWORD` nor `~/.config/keelan/keystore.properties` is set.
+- Added direct KeePass client links in `README.md`.
+
 ### 0.2.0
 - Added full **Windows 10 / 11** desktop support: silent background sync daemon (`keelan-daemon.exe` with `CREATE_NO_WINDOW` and per-user `HKCU\...\Run` auto-start managed directly from the UI), automatic `keepassxc-cli.exe` detection, multi-resolution `keelan.ico`, per-user **Inno Setup** installer (`desktop/packaging/windows/`), and `build-windows` CI job in `.github/workflows/release.yml`.
 - Improved clean daemon teardown on uninstall across all three desktop OSes: Windows (`CurUninstallStepChanged` removes the `Run` registry entry), Ubuntu (`DEBIAN/prerm` stops processes and removes the `systemd --user` symlink), and macOS (`KeepAlive → PathState` stops `launchd` automatically when `KeeLan.app` is moved to Trash).

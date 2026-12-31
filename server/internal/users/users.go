@@ -29,7 +29,7 @@ type usersFile struct {
 }
 
 // Manager stores and authenticates per-user bearer tokens in configDir/users.json.
-// Automatically reloads when modified on disk so `docker exec keesync-server /keesync-server -add-user`
+// Automatically reloads when modified on disk so `docker exec keelan-server /keelan-server -add-user`
 // takes effect immediately without restarting the server.
 type Manager struct {
 	path      string

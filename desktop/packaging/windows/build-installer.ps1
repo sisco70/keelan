@@ -30,17 +30,17 @@ try {
         $env:GOOS = "windows"
         $env:GOARCH = "amd64"
 
-        Write-Host "Building keesync.exe (CLI) for windows/amd64..."
+        Write-Host "Building keelan.exe (CLI) for windows/amd64..."
         $env:CGO_ENABLED = "0"
-        go build -trimpath -ldflags="-s -w -X main.version=$Version" -o (Join-Path $StageDir "keesync.exe") ./cmd/keesync
+        go build -trimpath -ldflags="-s -w -X main.version=$Version" -o (Join-Path $StageDir "keelan.exe") ./cmd/keelan
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-        Write-Host "Building keesync-daemon.exe (silent background daemon) for windows/amd64..."
-        go build -trimpath -ldflags="-s -w -H=windowsgui -X main.version=$Version" -o (Join-Path $StageDir "keesync-daemon.exe") ./cmd/keesync
+        Write-Host "Building keelan-daemon.exe (silent background daemon) for windows/amd64..."
+        go build -trimpath -ldflags="-s -w -H=windowsgui -X main.version=$Version" -o (Join-Path $StageDir "keelan-daemon.exe") ./cmd/keelan
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-        Write-Host "Building keesync-ui.exe (Wails v3 WebView2) for windows/amd64..."
-        go build -tags "production" -trimpath -ldflags="-s -w -H=windowsgui -X main.version=$Version" -o (Join-Path $StageDir "keesync-ui.exe") ./cmd/keesync-ui
+        Write-Host "Building keelan-ui.exe (Wails v3 WebView2) for windows/amd64..."
+        go build -tags "production" -trimpath -ldflags="-s -w -H=windowsgui -X main.version=$Version" -o (Join-Path $StageDir "keelan-ui.exe") ./cmd/keelan-ui
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     } finally {
         Pop-Location
@@ -58,11 +58,11 @@ try {
         $IsccPath = $Iscc.Source
     }
 
-    Write-Host "Packaging Inno Setup installer for KeeSync $Version..."
-    & $IsccPath "/DMyAppVersion=$Version" (Join-Path $ScriptDir "keesync.iss")
+    Write-Host "Packaging Inno Setup installer for KeeLan $Version..."
+    & $IsccPath "/DMyAppVersion=$Version" (Join-Path $ScriptDir "keelan.iss")
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-    Write-Host "Built $(Join-Path $DistDir "keesync_${Version}_windows_amd64_setup.exe")"
+    Write-Host "Built $(Join-Path $DistDir "keelan_${Version}_windows_amd64_setup.exe")"
 } finally {
     if (Test-Path $StageDir) { Remove-Item -Recurse -Force $StageDir }
 }

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=KeeLan
+Comment=Local-network KeePass database sync
+Exec=/usr/bin/keelan-ui
+Icon=keelan
+Terminal=false
+Type=Application
+Categories=Utility;Security;
+StartupWMClass=keelan-ui

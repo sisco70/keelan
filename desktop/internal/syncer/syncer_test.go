@@ -21,9 +21,9 @@ import (
 	"testing"
 	"time"
 
-	"keesync/desktop/internal/client"
-	"keesync/desktop/internal/config"
-	"keesync/desktop/internal/syncer"
+	"keelan/desktop/internal/client"
+	"keelan/desktop/internal/config"
+	"keelan/desktop/internal/syncer"
 )
 
 func fakeKDBX(tag string) []byte {
@@ -59,7 +59,7 @@ func makeSelfSignedTLS(t *testing.T) (tls.Certificate, string) {
 
 func TestParsePairingURI(t *testing.T) {
 	fp := strings.Repeat("a", 64)
-	info, err := config.ParsePairingURI("keesync://pair?host=192.168.1.50:8443&fp=" + fp + "&token=secret&subnet=192.168.1.0/24")
+	info, err := config.ParsePairingURI("keelan://pair?host=192.168.1.50:8443&fp=" + fp + "&token=secret&subnet=192.168.1.0/24")
 	if err != nil {
 		t.Fatalf("ParsePairingURI failed: %v", err)
 	}

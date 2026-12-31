@@ -42,10 +42,10 @@ jobs:
             VERSION="${VERSION#v}"
           fi
           mkdir -p release-assets
-          (cd server && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o "../release-assets/keesync-server_${VERSION}_linux_amd64" ./cmd/keesync-server)
-          (cd server && CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o "../release-assets/keesync-server_${VERSION}_linux_arm64" ./cmd/keesync-server)
+          (cd server && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o "../release-assets/keelan-server_${VERSION}_linux_amd64" ./cmd/keelan-server)
+          (cd server && CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o "../release-assets/keelan-server_${VERSION}_linux_arm64" ./cmd/keelan-server)
           ./desktop/packaging/ubuntu/build-deb.sh "${VERSION}" amd64
-          cp "desktop/packaging/ubuntu/dist/keesync_${VERSION}_amd64.deb" release-assets/
+          cp "desktop/packaging/ubuntu/dist/keelan_${VERSION}_amd64.deb" release-assets/
 
       - uses: actions/upload-artifact@v4
         with:
@@ -71,7 +71,7 @@ jobs:
           fi
           ./desktop/packaging/macos/build-dmg.sh "${VERSION}" arm64
           mkdir -p release-assets
-          cp "desktop/packaging/macos/dist/keesync_${VERSION}_macos_arm64.dmg" release-assets/
+          cp "desktop/packaging/macos/dist/keelan_${VERSION}_macos_arm64.dmg" release-assets/
 
       - uses: actions/upload-artifact@v4
         with:
@@ -96,7 +96,7 @@ jobs:
           $version = $tag.TrimStart("v")
           .\desktop\packaging\windows\build-installer.ps1 -Version $version
           New-Item -ItemType Directory -Force -Path release-assets | Out-Null
-          Copy-Item "desktop\packaging\windows\dist\keesync_${version}_windows_amd64_setup.exe" release-assets\
+          Copy-Item "desktop\packaging\windows\dist\keelan_${version}_windows_amd64_setup.exe" release-assets\
 
       - uses: actions/upload-artifact@v4
         with:
@@ -132,10 +132,10 @@ jobs:
 
       - name: Build signed release APK
         env:
-          KEESYNC_STORE_FILE: ${{ runner.temp }}/release.jks
-          KEESYNC_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
-          KEESYNC_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          KEESYNC_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEELAN_STORE_FILE: ${{ runner.temp }}/release.jks
+          KEELAN_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          KEELAN_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEELAN_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
           if [ -n "${{ github.event.inputs.tag }}" ]; then
@@ -147,7 +147,7 @@ jobs:
           ./gradlew assembleRelease --no-daemon
           cd ..
           mkdir -p release-assets
-          cp android/app/build/outputs/apk/release/app-release.apk "release-assets/keesync-${VERSION}.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "release-assets/keelan-${VERSION}.apk"
 
       - name: Remove temporary keystore
         if: always()
@@ -182,8 +182,8 @@ jobs:
           tag_name: ${{ github.event.inputs.tag || github.ref_name }}
           generate_release_notes: true
           body: |
-            > **macOS note:** `KeeSync.app` is ad-hoc signed (not Apple-notarized). After dragging `KeeSync.app` to `Applications`, run once in Terminal to clear the browser quarantine flag:
+            > **macOS note:** `KeeLan.app` is ad-hoc signed (not Apple-notarized). After dragging `KeeLan.app` to `Applications`, run once in Terminal to clear the browser quarantine flag:
             > ```bash
-            > xattr -dr com.apple.quarantine /Applications/KeeSync.app
+            > xattr -dr com.apple.quarantine /Applications/KeeLan.app
             > ```
           files: dist/*

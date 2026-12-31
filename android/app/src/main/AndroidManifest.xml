@@ -24,13 +24,13 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- Opens KeeSync directly from any QR scanner / camera or link with keesync://pair?... -->
+            <!-- Opens KeeLan directly from any QR scanner / camera or link with keelan://pair?... -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data
-                    android:scheme="keesync"
+                    android:scheme="keelan"
                     android:host="pair" />
             </intent-filter>
         </activity>
@@ -38,7 +38,7 @@
         <!-- Custom SAF DocumentsProvider: gives KeePassDX a permanent, never-changing URI -->
         <provider
             android:name=".provider.KpDocumentsProvider"
-            android:authorities="net.guarnie.keesync.documents"
+            android:authorities="net.guarnie.keelan.documents"
             android:exported="true"
             android:grantUriPermissions="true"
             android:permission="android.permission.MANAGE_DOCUMENTS">

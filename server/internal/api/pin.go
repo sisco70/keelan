@@ -77,7 +77,7 @@ func (pm *PinManager) Consume(submitted string) (string, error) {
 
 	b, err := os.ReadFile(pm.path)
 	if err != nil {
-		return "", errors.New("no active pairing PIN (run 'keesync-server -pair-pin -user <name>' on server)")
+		return "", errors.New("no active pairing PIN (run 'keelan-server -pair-pin -user <name>' on server)")
 	}
 	var rec pinRecord
 	if err := json.Unmarshal(b, &rec); err != nil {

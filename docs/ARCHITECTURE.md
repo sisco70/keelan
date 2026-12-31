@@ -1,17 +1,17 @@
-# KeeSync Architecture & Protocol (v1)
+# KeeLan Architecture & Protocol (v1)
 
 ## 1. Design Principles
 
-1. **Zero-Knowledge**: `keesync-server` and `KeeSync` clients never read or store your KeePass master password.
+1. **Zero-Knowledge**: `keelan-server` and `KeeLan` clients never read or store your KeePass master password.
 2. **LAN-only & Pinned TLS 1.3**: No ports exposed to the Internet. Clients validate the local IPv4 subnet and pin the server's exact X.509 certificate.
 3. **Atomic Consistency (CAS)**: Writes require `If-Match: "<base_sha256>"` (or `*` for initial upload), protected by a per-database mutex with `fsync` + atomic `rename()`.
 4. **Multi-User Isolation**: Each user has an independent 192-bit bearer token in `/data/config/users.json` and isolated storage under `/data/users/<user>/`.
-5. **Data Safety**: Previous versions are archived automatically in `history/<db>/` (default 50 versions), KDBX magic bytes (`03 d9 a2 9a`) are validated before write, and `409 Conflict` uploads are preserved in `conflicts/<db>/` for merging via `keesync resolve` (`keepassxc-cli merge`).
+5. **Data Safety**: Previous versions are archived automatically in `history/<db>/` (default 50 versions), KDBX magic bytes (`03 d9 a2 9a`) are validated before write, and `409 Conflict` uploads are preserved in `conflicts/<db>/` for merging via `keelan resolve` (`keepassxc-cli merge`).
 
 ## 2. Compact Pairing URI & Short PIN
 
 - **Compact QR / URI (~129 chars)**:
-  `keesync://pair?h=<host>&f=<sha256_b64url>&t=<token_b64url>&s=<subnet>`
+  `keelan://pair?h=<host>&f=<sha256_b64url>&t=<token_b64url>&s=<subnet>`
   *(Port `8443` is implicit when omitted; works with IPv4, `.local`, `.lan`, or bare hostnames.)*
 - **Short PIN (headless / manual)**:
   Single-use 8-character PIN (`XXXX-XXXX`, 5-minute TTL, max 5 attempts) exchanged via `POST /v1/pair/exchange` after visual verification of the 8-character server fingerprint code.

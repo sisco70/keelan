@@ -15,7 +15,7 @@ plugins {
 }
 
 android {
-    namespace = "net.guarnie.keesync"
+    namespace = "net.guarnie.keelan"
     compileSdk {
         version = release(37) {
             minorApiLevel = 2
@@ -23,7 +23,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "net.guarnie.keesync"
+        applicationId = "net.guarnie.keelan"
         minSdk = 34
         //noinspection EditedTargetSdkVersion
         targetSdk = 37
@@ -32,15 +32,15 @@ android {
     }
 
     val releaseProps = Properties().apply {
-        val propsFile = file("${System.getProperty("user.home")}/.config/keesync/keystore.properties")
+        val propsFile = file("${System.getProperty("user.home")}/.config/keelan/keystore.properties")
         if (propsFile.isFile) {
             propsFile.inputStream().use { load(it) }
         }
     }
-    val releaseStoreFile = System.getenv("KEESYNC_STORE_FILE") ?: releaseProps.getProperty("storeFile")
-    val releaseStorePassword = System.getenv("KEESYNC_STORE_PASSWORD") ?: releaseProps.getProperty("storePassword")
-    val releaseKeyAlias = System.getenv("KEESYNC_KEY_ALIAS") ?: releaseProps.getProperty("keyAlias")
-    val releaseKeyPassword = System.getenv("KEESYNC_KEY_PASSWORD") ?: releaseProps.getProperty("keyPassword")
+    val releaseStoreFile = System.getenv("KEELAN_STORE_FILE") ?: releaseProps.getProperty("storeFile")
+    val releaseStorePassword = System.getenv("KEELAN_STORE_PASSWORD") ?: releaseProps.getProperty("storePassword")
+    val releaseKeyAlias = System.getenv("KEELAN_KEY_ALIAS") ?: releaseProps.getProperty("keyAlias")
+    val releaseKeyPassword = System.getenv("KEELAN_KEY_PASSWORD") ?: releaseProps.getProperty("keyPassword")
 
     signingConfigs {
         if (!releaseStoreFile.isNullOrBlank() &&

@@ -18,7 +18,7 @@ import (
 
 const DefaultPort = "8443"
 
-// Config holds the desktop configuration under UserConfigDir()/keesync/config.json.
+// Config holds the desktop configuration under UserConfigDir()/keelan/config.json.
 // Supports multiple databases mapped as dbID -> absolute local .kdbx path.
 type Config struct {
 	Host        string            `json:"host"`
@@ -50,7 +50,7 @@ type State struct {
 	LastSyncAt time.Time `json:"last_sync_at,omitempty"`
 }
 
-// PairingInfo represents the parsed keesync://pair?... URI.
+// PairingInfo represents the parsed keelan://pair?... URI.
 type PairingInfo struct {
 	Host        string
 	Fingerprint string // 64-char lowercase hex SHA-256
@@ -72,14 +72,14 @@ func NormalizeHost(raw string) string {
 	return net.JoinHostPort(strings.Trim(h, "[]"), DefaultPort)
 }
 
-// ParsePairingURI parses both compact (h/f/t/s) and legacy (host/fp/token/subnet) keesync://pair URIs.
+// ParsePairingURI parses both compact (h/f/t/s) and legacy (host/fp/token/subnet) keelan://pair URIs.
 func ParsePairingURI(raw string) (*PairingInfo, error) {
 	u, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil {
 		return nil, fmt.Errorf("invalid pairing uri: %w", err)
 	}
-	if u.Scheme != "keesync" || u.Host != "pair" {
-		return nil, errors.New("pairing uri must start with keesync://pair?")
+	if u.Scheme != "keelan" || u.Host != "pair" {
+		return nil, errors.New("pairing uri must start with keelan://pair?")
 	}
 	q := u.Query()
 	host := NormalizeHost(firstNonEmpty(q.Get("h"), q.Get("host")))
@@ -155,7 +155,7 @@ func Dir() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(base, "keesync"), nil
+	return filepath.Join(base, "keelan"), nil
 }
 
 func ConfigPath() (string, error) {

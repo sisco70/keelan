@@ -1,4 +1,4 @@
-// Package api implements the KeeSync HTTP v1 REST API, bearer-token authentication,
+// Package api implements the KeeLan HTTP v1 REST API, bearer-token authentication,
 // and single-use short-PIN device pairing.
 package api
 
@@ -12,8 +12,8 @@ import (
 	"net/http"
 	"strings"
 
-	"keesync/server/internal/store"
-	"keesync/server/internal/users"
+	"keelan/server/internal/store"
+	"keelan/server/internal/users"
 )
 
 type ctxKey string
@@ -28,7 +28,7 @@ type PairConfig struct {
 	PinManager  *PinManager
 }
 
-// Server wraps the multi-user authenticated HTTP handler for the KeeSync v1 API.
+// Server wraps the multi-user authenticated HTTP handler for the KeeLan v1 API.
 type Server struct {
 	stores    *store.MultiStore
 	users     *users.Manager
@@ -37,7 +37,7 @@ type Server struct {
 	mux       *http.ServeMux
 }
 
-// NewServer constructs a multi-user isolated HTTP handler for KeeSync.
+// NewServer constructs a multi-user isolated HTTP handler for KeeLan.
 func NewServer(ms *store.MultiStore, um *users.Manager, maxBodyMB int64, pair ...*PairConfig) *Server {
 	if maxBodyMB <= 0 {
 		maxBodyMB = 100

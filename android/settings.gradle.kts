@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "keesync"
+rootProject.name = "keelan"
 include(":app")

@@ -1,0 +1,12 @@
+[Unit]
+Description=KeeLan Local-Network KeePass Sync Daemon
+After=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/keelan daemon --interval 15s
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target

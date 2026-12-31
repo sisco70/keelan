@@ -2,39 +2,39 @@
 
 
 ### 0.2.0
-- Added full **Windows 10 / 11** desktop support: silent background sync daemon (`keesync-daemon.exe` with `CREATE_NO_WINDOW` and per-user `HKCU\...\Run` auto-start managed directly from the UI), automatic `keepassxc-cli.exe` detection, multi-resolution `keesync.ico`, per-user **Inno Setup** installer (`desktop/packaging/windows/`), and `build-windows` CI job in `.github/workflows/release.yml`.
-- Improved clean daemon teardown on uninstall across all three desktop OSes: Windows (`CurUninstallStepChanged` removes the `Run` registry entry), Ubuntu (`DEBIAN/prerm` stops processes and removes the `systemd --user` symlink), and macOS (`KeepAlive → PathState` stops `launchd` automatically when `KeeSync.app` is moved to Trash).
+- Added full **Windows 10 / 11** desktop support: silent background sync daemon (`keelan-daemon.exe` with `CREATE_NO_WINDOW` and per-user `HKCU\...\Run` auto-start managed directly from the UI), automatic `keepassxc-cli.exe` detection, multi-resolution `keelan.ico`, per-user **Inno Setup** installer (`desktop/packaging/windows/`), and `build-windows` CI job in `.github/workflows/release.yml`.
+- Improved clean daemon teardown on uninstall across all three desktop OSes: Windows (`CurUninstallStepChanged` removes the `Run` registry entry), Ubuntu (`DEBIAN/prerm` stops processes and removes the `systemd --user` symlink), and macOS (`KeepAlive → PathState` stops `launchd` automatically when `KeeLan.app` is moved to Trash).
 - Refreshed `README.md` with a prominent **Clients at a Glance** section featuring a Light & Dark Android Material 3 showcase (`docs/screenshots/android-showcase.png`), a GitHub Releases platform table, and an updated `docs/architecture.svg` covering Linux, macOS, and Windows (Go + Wails 3).
 
 ### 0.1.7
-- Added an **About** dialog (version, clear description, author, license, client/protocol info, and clickable GitHub + Ko-fi icon pills) to both Desktop (`keesync-ui`) and Android (`MainActivity.kt`), plus `keesync about` in the CLI, and removed the floating bottom-right Ko-fi pill from the main screens.
-- Wired build-time version injection (`-X main.version=${VERSION}`) into `keesync-ui` in `build-deb.sh` and `build-dmg.sh`.
-- Added an automatic macOS Gatekeeper quarantine-removal note (`xattr -dr com.apple.quarantine /Applications/KeeSync.app`) to GitHub Release notes in `.github/workflows/release.yml`.
+- Added an **About** dialog (version, clear description, author, license, client/protocol info, and clickable GitHub + Ko-fi icon pills) to both Desktop (`keelan-ui`) and Android (`MainActivity.kt`), plus `keelan about` in the CLI, and removed the floating bottom-right Ko-fi pill from the main screens.
+- Wired build-time version injection (`-X main.version=${VERSION}`) into `keelan-ui` in `build-deb.sh` and `build-dmg.sh`.
+- Added an automatic macOS Gatekeeper quarantine-removal note (`xattr -dr com.apple.quarantine /Applications/KeeLan.app`) to GitHub Release notes in `.github/workflows/release.yml`.
 
 ### 0.1.6
-- Upgraded desktop GUI (`keesync-ui`) from Wails v2 to **Wails `v3.2.0`** (`application.New`, Wails v3 service bindings, native `Dialog`/`Browser` managers, `/wails/runtime.js` ES module calls, and `-tags gtk3` for Ubuntu 24+ WebKitGTK 4.1).
-- Documented macOS Gatekeeper quarantine removal (`xattr -dr com.apple.quarantine /Applications/KeeSync.app`) for ad-hoc signed GitHub Release `.dmg` builds in `README.md`.
+- Upgraded desktop GUI (`keelan-ui`) from Wails v2 to **Wails `v3.2.0`** (`application.New`, Wails v3 service bindings, native `Dialog`/`Browser` managers, `/wails/runtime.js` ES module calls, and `-tags gtk3` for Ubuntu 24+ WebKitGTK 4.1).
+- Documented macOS Gatekeeper quarantine removal (`xattr -dr com.apple.quarantine /Applications/KeeLan.app`) for ad-hoc signed GitHub Release `.dmg` builds in `README.md`.
 
 ### 0.1.5
-- Simplified macOS `.dmg` layout to standard drag-and-drop (`KeeSync.app` + `Applications` only), bundling `keesync` inside `KeeSync.app/Contents/MacOS/` and removing loose helper scripts/files.
-- Added native Retina macOS app icon (`KeeSync.icns` generated from `desktop/packaging/macos/icon.png`) to `KeeSync.app`.
-- Added automatic `~/Library/LaunchAgents/net.guarnie.keesync.plist` registration and startup in `keesync-ui` on macOS (no `sudo` or manual installer script required).
+- Simplified macOS `.dmg` layout to standard drag-and-drop (`KeeLan.app` + `Applications` only), bundling `keelan` inside `KeeLan.app/Contents/MacOS/` and removing loose helper scripts/files.
+- Added native Retina macOS app icon (`KeeLan.icns` generated from `desktop/packaging/macos/icon.png`) to `KeeLan.app`.
+- Added automatic `~/Library/LaunchAgents/net.guarnie.keelan.plist` registration and startup in `keelan-ui` on macOS (no `sudo` or manual installer script required).
 
 ### 0.1.4
-- Fixed Synology DSM ACL preservation in `keesync-server` (`server/internal/store/store.go`): skipped redundant `fchmod(0600)` after `os.CreateTemp` so non-root host backups (e.g. `rsync`) can read `vault.kdbx`, `meta.json`, and `history/` files without `Permission denied`.
+- Fixed Synology DSM ACL preservation in `keelan-server` (`server/internal/store/store.go`): skipped redundant `fchmod(0600)` after `os.CreateTemp` so non-root host backups (e.g. `rsync`) can read `vault.kdbx`, `meta.json`, and `history/` files without `Permission denied`.
 - Replaced the D2 diagram pipeline with a lightweight standalone adaptive light/dark vector `docs/architecture.svg` (removing `docs/architecture.d2`, `docs/polish-svg.py`, unused icons, and `make docs`).
 - Updated `desktop/packaging/ubuntu/build-deb.sh` and `desktop/packaging/macos/build-dmg.sh` to clean previous `dist/` artifacts before each build and always remove temporary staging directories via `trap ... EXIT`.
 
 ### 0.1.3
 - Added Android 17 (API 37) `ACCESS_LOCAL_NETWORK` permission declaration and runtime request flow (`AndroidManifest.xml`, `MainActivity.kt`), automatically resuming QR, PIN, and URI pairing immediately after permission is granted.
-- Added signed Android release APK support in `android/app/build.gradle.kts` (reading credentials from `~/.config/keesync/keystore.properties` or `KEESYNC_*` environment variables outside the repository) and `apk-release` / `install-android-release` targets in `Makefile`.
-- Added GitHub Actions release workflow (`.github/workflows/release.yml`) to automatically test, build, and publish `keesync-server` (`linux/amd64`, `linux/arm64`), Ubuntu `.deb`, macOS `.dmg`, signed Android APK, and `SHA256SUMS` on `v*` tags.
+- Added signed Android release APK support in `android/app/build.gradle.kts` (reading credentials from `~/.config/keelan/keystore.properties` or `KEELAN_*` environment variables outside the repository) and `apk-release` / `install-android-release` targets in `Makefile`.
+- Added GitHub Actions release workflow (`.github/workflows/release.yml`) to automatically test, build, and publish `keelan-server` (`linux/amd64`, `linux/arm64`), Ubuntu `.deb`, macOS `.dmg`, signed Android APK, and `SHA256SUMS` on `v*` tags.
 
 ### 0.1.2
-- Added Semantic Versioning targets to `Makefile` (`version`, `bump-patch`, `bump-minor`, `bump-major`, `tag`) wired into `keesync-server -version`, `keesync` CLI/packages, and Android `versionName` / monotonically increasing `versionCode`.
-- Added a lightweight bottom-right **Support on Ko-fi** pill in both the Android app (`MainActivity.kt`) and the desktop Wails UI (`keesync-ui`).
-- Switched `README.md` to 100% pure Markdown with a horizontal adaptive light/dark logo banner (`docs/icons/keesync-banner.svg`), a single adaptive D2 architecture diagram (`docs/architecture.svg` with `make docs`), and dedicated Quick Start sections for Docker, Synology NAS, static binary (`systemd`), Ubuntu, macOS, and Android.
-- Fixed `keesync-ui` build (`isDaemonActive`), Dockerfile `COPY` JSON syntax, OkHttp 5 non-null response bodies, `defer Close()` error handling in `desktop/internal/client`, and redundant sync/Kotlin compiler warnings.
+- Added Semantic Versioning targets to `Makefile` (`version`, `bump-patch`, `bump-minor`, `bump-major`, `tag`) wired into `keelan-server -version`, `keelan` CLI/packages, and Android `versionName` / monotonically increasing `versionCode`.
+- Added a lightweight bottom-right **Support on Ko-fi** pill in both the Android app (`MainActivity.kt`) and the desktop Wails UI (`keelan-ui`).
+- Switched `README.md` to 100% pure Markdown with a horizontal adaptive light/dark logo banner (`docs/icons/keelan-banner.svg`), a single adaptive D2 architecture diagram (`docs/architecture.svg` with `make docs`), and dedicated Quick Start sections for Docker, Synology NAS, static binary (`systemd`), Ubuntu, macOS, and Android.
+- Fixed `keelan-ui` build (`isDaemonActive`), Dockerfile `COPY` JSON syntax, OkHttp 5 non-null response bodies, `defer Close()` error handling in `desktop/internal/client`, and redundant sync/Kotlin compiler warnings.
 - Added English package and API comments across server, desktop, and Android source files.
 
 ### 0.1.1
@@ -44,4 +44,4 @@
 - Added `.github/FUNDING.yml` and Ko-fi support links, D2 architecture diagram source (`docs/architecture.d2` + `docs/icons/`), and Synology NAS Container Manager GUI setup instructions.
 
 ### 0.1.0
-- Initial KeeSync release: self-hosted LAN-only multi-user `keesync-server` (TLS 1.3 + X.509 certificate pinning, atomic CAS uploads, `history/` backups, `conflicts/` isolation, QR/PIN pairing), Android 14+ app with custom SAF `DocumentsProvider` for KeePassDX, and Ubuntu/macOS desktop daemon, CLI (`keepassxc-cli merge`), and native Wails v2 UI for KeePassXC.
+- Initial KeeLan release: self-hosted LAN-only multi-user `keelan-server` (TLS 1.3 + X.509 certificate pinning, atomic CAS uploads, `history/` backups, `conflicts/` isolation, QR/PIN pairing), Android 14+ app with custom SAF `DocumentsProvider` for KeePassDX, and Ubuntu/macOS desktop daemon, CLI (`keepassxc-cli merge`), and native Wails v2 UI for KeePassXC.

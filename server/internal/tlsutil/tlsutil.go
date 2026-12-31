@@ -132,8 +132,8 @@ func generateSelfSigned(certPath, keyPath string, advertiseHosts []string) error
 	tmpl := &x509.Certificate{
 		SerialNumber: serial,
 		Subject: pkix.Name{
-			CommonName:   "keesync-server",
-			Organization: []string{"KeeSync"},
+			CommonName:   "keelan-server",
+			Organization: []string{"KeeLan"},
 		},
 		NotBefore:             now.Add(-5 * time.Minute),
 		NotAfter:              now.AddDate(10, 0, 0),

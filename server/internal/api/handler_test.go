@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"keesync/server/internal/api"
-	"keesync/server/internal/store"
-	"keesync/server/internal/users"
+	"keelan/server/internal/api"
+	"keelan/server/internal/store"
+	"keelan/server/internal/users"
 )
 
 func fakeKDBX(payload string) []byte {

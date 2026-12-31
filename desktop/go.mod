@@ -1,4 +1,4 @@
-module keesync/desktop
+module keelan/desktop
 
 go 1.26.0
 

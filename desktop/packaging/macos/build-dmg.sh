@@ -16,26 +16,26 @@ trap 'rm -rf "$STAGE_DIR"' EXIT
 mkdir -p "$STAGE_DIR"
 
 if [ "$(uname -s)" = "Darwin" ]; then
-  echo "Building native KeeSync.app (Wails v3 WKWebView + bundled keesync daemon) for darwin/$ARCH..."
-  APP_BUNDLE="$STAGE_DIR/KeeSync.app"
+  echo "Building native KeeLan.app (Wails v3 WKWebView + bundled keelan daemon) for darwin/$ARCH..."
+  APP_BUNDLE="$STAGE_DIR/KeeLan.app"
   mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources"
 
-  (cd "$DESKTOP_DIR" && CGO_ENABLED=0 GOOS=darwin GOARCH="$ARCH" go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o "$APP_BUNDLE/Contents/MacOS/keesync" ./cmd/keesync)
-  chmod 0755 "$APP_BUNDLE/Contents/MacOS/keesync"
+  (cd "$DESKTOP_DIR" && CGO_ENABLED=0 GOOS=darwin GOARCH="$ARCH" go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o "$APP_BUNDLE/Contents/MacOS/keelan" ./cmd/keelan)
+  chmod 0755 "$APP_BUNDLE/Contents/MacOS/keelan"
 
-  (cd "$DESKTOP_DIR" && CGO_ENABLED=1 CGO_LDFLAGS="-framework UniformTypeIdentifiers" GOOS=darwin GOARCH="$ARCH" go build -tags "production" -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o "$APP_BUNDLE/Contents/MacOS/KeeSync" ./cmd/keesync-ui)
-  chmod 0755 "$APP_BUNDLE/Contents/MacOS/KeeSync"
+  (cd "$DESKTOP_DIR" && CGO_ENABLED=1 CGO_LDFLAGS="-framework UniformTypeIdentifiers" GOOS=darwin GOARCH="$ARCH" go build -tags "production" -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o "$APP_BUNDLE/Contents/MacOS/KeeLan" ./cmd/keelan-ui)
+  chmod 0755 "$APP_BUNDLE/Contents/MacOS/KeeLan"
 
-  # Generate native Retina KeeSync.icns from icon.png
+  # Generate native Retina KeeLan.icns from icon.png
   if [ -f "$SCRIPT_DIR/icon.png" ] && command -v sips >/dev/null 2>&1 && command -v iconutil >/dev/null 2>&1; then
-    ICONSET_DIR="$STAGE_DIR/KeeSync.iconset"
+    ICONSET_DIR="$STAGE_DIR/KeeLan.iconset"
     mkdir -p "$ICONSET_DIR"
     for sz in 16 32 128 256 512; do
       sips -z "$sz" "$sz" "$SCRIPT_DIR/icon.png" --out "$ICONSET_DIR/icon_${sz}x${sz}.png" >/dev/null
       sz2=$((sz * 2))
       sips -z "$sz2" "$sz2" "$SCRIPT_DIR/icon.png" --out "$ICONSET_DIR/icon_${sz}x${sz}@2x.png" >/dev/null
     done
-    iconutil -c icns "$ICONSET_DIR" -o "$APP_BUNDLE/Contents/Resources/KeeSync.icns"
+    iconutil -c icns "$ICONSET_DIR" -o "$APP_BUNDLE/Contents/Resources/KeeLan.icns"
     rm -rf "$ICONSET_DIR"
   fi
 
@@ -45,19 +45,19 @@ if [ "$(uname -s)" = "Darwin" ]; then
 <plist version="1.0">
 <dict>
     <key>CFBundleName</key>
-    <string>KeeSync</string>
+    <string>KeeLan</string>
     <key>CFBundleDisplayName</key>
-    <string>KeeSync</string>
+    <string>KeeLan</string>
     <key>CFBundleIdentifier</key>
-    <string>net.guarnie.keesync</string>
+    <string>net.guarnie.keelan</string>
     <key>CFBundleVersion</key>
     <string>${VERSION}</string>
     <key>CFBundleShortVersionString</key>
     <string>${VERSION}</string>
     <key>CFBundleExecutable</key>
-    <string>KeeSync</string>
+    <string>KeeLan</string>
     <key>CFBundleIconFile</key>
-    <string>KeeSync</string>
+    <string>KeeLan</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>NSHighResolutionCapable</key>
@@ -71,23 +71,23 @@ EOF
   # Ad-hoc sign so macOS runs the app bundle cleanly
   codesign --force --deep --sign - "$APP_BUNDLE" 2>/dev/null || true
 
-  # Clean macOS DMG layout: ONLY KeeSync.app and Applications symlink
+  # Clean macOS DMG layout: ONLY KeeLan.app and Applications symlink
   ln -s /Applications "$STAGE_DIR/Applications"
 else
-  echo "Note: running on $(uname -s) — packaging CLI/daemon only. Run this script on macOS to build KeeSync.app."
-  (cd "$DESKTOP_DIR" && CGO_ENABLED=0 GOOS=darwin GOARCH="$ARCH" go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o "$STAGE_DIR/keesync" ./cmd/keesync)
-  chmod 0755 "$STAGE_DIR/keesync"
-  cp "$SCRIPT_DIR/net.guarnie.keesync.plist" "$STAGE_DIR/net.guarnie.keesync.plist"
+  echo "Note: running on $(uname -s) — packaging CLI/daemon only. Run this script on macOS to build KeeLan.app."
+  (cd "$DESKTOP_DIR" && CGO_ENABLED=0 GOOS=darwin GOARCH="$ARCH" go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o "$STAGE_DIR/keelan" ./cmd/keelan)
+  chmod 0755 "$STAGE_DIR/keelan"
+  cp "$SCRIPT_DIR/net.guarnie.keelan.plist" "$STAGE_DIR/net.guarnie.keelan.plist"
 fi
 
 mkdir -p "$DIST_DIR"
-DMG_PATH="$DIST_DIR/keesync_${VERSION}_macos_${ARCH}.dmg"
+DMG_PATH="$DIST_DIR/keelan_${VERSION}_macos_${ARCH}.dmg"
 rm -f "$DMG_PATH"
 
 if command -v hdiutil >/dev/null 2>&1; then
-  hdiutil create -volname "KeeSync ${VERSION}" -srcfolder "$STAGE_DIR" -ov -format UDZO "$DMG_PATH"
+  hdiutil create -volname "KeeLan ${VERSION}" -srcfolder "$STAGE_DIR" -ov -format UDZO "$DMG_PATH"
 elif command -v genisoimage >/dev/null 2>&1; then
-  genisoimage -V "KeeSync ${VERSION}" -D -R -apple -no-pad -o "$DMG_PATH" "$STAGE_DIR"
+  genisoimage -V "KeeLan ${VERSION}" -D -R -apple -no-pad -o "$DMG_PATH" "$STAGE_DIR"
 else
   echo "Neither hdiutil (macOS) nor genisoimage (Linux) found; staged files are in $STAGE_DIR"
   exit 1

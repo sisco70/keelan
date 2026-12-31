@@ -1,4 +1,4 @@
-module keesync/server
+module keelan/server
 
 go 1.26
 

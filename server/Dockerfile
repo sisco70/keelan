@@ -7,12 +7,12 @@ RUN go mod download
 COPY ["cmd", "./cmd"]
 COPY ["internal", "./internal"]
 RUN CGO_ENABLED=0 GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH} \
-    go build -trimpath -ldflags="-s -w" -o /out/keesync-server ./cmd/keesync-server
+    go build -trimpath -ldflags="-s -w" -o /out/keelan-server ./cmd/keelan-server
 
 FROM scratch
-COPY --from=builder /out/keesync-server /keesync-server
+COPY --from=builder /out/keelan-server /keelan-server
 VOLUME ["/data"]
 EXPOSE 8443
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
-    CMD ["/keesync-server", "-healthcheck"]
-ENTRYPOINT ["/keesync-server"]
+    CMD ["/keelan-server", "-healthcheck"]
+ENTRYPOINT ["/keelan-server"]

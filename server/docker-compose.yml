@@ -1,8 +1,8 @@
 services:
-  keesync-server:
+  keelan-server:
     build: .
-    image: keesync/server:latest
-    container_name: keesync-server
+    image: keelan/server:latest
+    container_name: keelan-server
     restart: unless-stopped
     ports:
       # Exposed on LAN only (do not port-forward on router)
@@ -12,7 +12,7 @@ services:
       - KP_ADVERTISE_HOST=${KP_ADVERTISE_HOST:-192.168.1.50:8443}
       # Home Wi-Fi subnet used by Android for zero-battery offline detection
       - KP_LAN_SUBNET=${KP_LAN_SUBNET:-192.168.1.0/24}
-      # Default user created automatically (add more: docker exec keesync-server /keesync-server -add-user maria)
+      # Default user created automatically (add more: docker exec keelan-server /keelan-server -add-user maria)
       - KP_DEFAULT_USER=${KP_DEFAULT_USER:-default}
       # Max historical backups kept per user/database
       - KP_MAX_HISTORY=${KP_MAX_HISTORY:-50}
@@ -20,7 +20,7 @@ services:
       - KP_TOKEN=${KP_TOKEN:-}
     volumes:
       # Standard Linux / Raspberry Pi: ./data
-      # Synology NAS:                  /volume1/docker/keesync
+      # Synology NAS:                  /volume1/docker/keelan
       - ${KP_DATA_PATH:-./data}:/data
     read_only: true
     security_opt:

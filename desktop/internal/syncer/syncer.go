@@ -1,5 +1,5 @@
 // Package syncer implements compare-and-swap (CAS) synchronization between local .kdbx files
-// and keesync-server, including atomic writes and keepassxc-cli conflict resolution.
+// and keelan-server, including atomic writes and keepassxc-cli conflict resolution.
 package syncer
 
 import (
@@ -15,8 +15,8 @@ import (
 	"runtime"
 	"time"
 
-	"keesync/desktop/internal/client"
-	"keesync/desktop/internal/config"
+	"keelan/desktop/internal/client"
+	"keelan/desktop/internal/config"
 )
 
 var kdbxMagic = []byte{0x03, 0xd9, 0xa2, 0x9a}
@@ -360,7 +360,7 @@ func (s *Syncer) ResolveInteractive(ctx context.Context) error {
 				return fmt.Errorf("push merged vault: %w", err)
 			}
 			if res.Outcome == OutcomeConflict {
-				return errors.New("another concurrent update occurred during resolve; please re-run keesync resolve")
+				return errors.New("another concurrent update occurred during resolve; please re-run keelan resolve")
 			}
 			if err := s.cli.DeleteConflict(ctx, dbID, c.Name); err != nil {
 				return fmt.Errorf("delete conflict %s on server: %w", c.Name, err)
@@ -425,7 +425,7 @@ func readLocalKDBX(path string) ([]byte, string, bool, error) {
 
 func atomicWriteFile(path string, data []byte, perm os.FileMode) error {
 	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".keesync-tmp-*")
+	tmp, err := os.CreateTemp(dir, ".keelan-tmp-*")
 	if err != nil {
 		return err
 	}

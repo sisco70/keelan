@@ -1,5 +1,5 @@
 // Package client provides a TLS 1.3 HTTP client with strict X.509 SHA-256 certificate pinning
-// for communicating with keesync-server.
+// for communicating with keelan-server.
 package client
 
 import (
@@ -36,7 +36,7 @@ type VaultMeta struct {
 	ConflictsCount int       `json:"conflicts_count"`
 }
 
-// ConflictInfo describes a pending conflict copy stored on keesync-server.
+// ConflictInfo describes a pending conflict copy stored on keelan-server.
 type ConflictInfo struct {
 	Name       string    `json:"name"`
 	SHA256     string    `json:"sha256"`
@@ -56,14 +56,14 @@ func (e *ConflictError) Error() string {
 
 func (e *ConflictError) Unwrap() error { return ErrConflict }
 
-// Client communicates with keesync-server over TLS 1.3 with SHA-256 certificate pinning.
+// Client communicates with keelan-server over TLS 1.3 with SHA-256 certificate pinning.
 type Client struct {
 	baseURL string
 	token   string
 	http    *http.Client
 }
 
-// New creates a pinned HTTPS client for keesync-server.
+// New creates a pinned HTTPS client for keelan-server.
 func New(host, expectedFingerprint, token string, timeout time.Duration) *Client {
 	if timeout <= 0 {
 		timeout = 10 * time.Second

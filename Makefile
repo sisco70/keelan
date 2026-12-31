@@ -30,29 +30,29 @@ test: ## Run Go unit & race tests (server + desktop)
 	cd server && go test -race ./...
 	cd desktop && go test -race -tags gtk3 ./...
 
-server: ## Build static keesync-server Linux binary
-	cd server && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.version=$(VERSION)" -o dist/keesync-server ./cmd/keesync-server
+server: ## Build static keelan-server Linux binary
+	cd server && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.version=$(VERSION)" -o dist/keelan-server ./cmd/keelan-server
 
-deb: ## Build Ubuntu .deb (keesync daemon/CLI + Wails keesync-ui)
+deb: ## Build Ubuntu .deb (keelan daemon/CLI + Wails keelan-ui)
 	./desktop/packaging/ubuntu/build-deb.sh $(VERSION) $(ARCH)
 
 install-deb: deb ## Build and install/reinstall Ubuntu .deb locally
-	sudo apt install --reinstall ./desktop/packaging/ubuntu/dist/keesync_$(VERSION)_$(ARCH).deb
+	sudo apt install --reinstall ./desktop/packaging/ubuntu/dist/keelan_$(VERSION)_$(ARCH).deb
 
-dmg: ## Build macOS .dmg (includes native KeeSync.app + daemon when run on macOS)
+dmg: ## Build macOS .dmg (includes native KeeLan.app + daemon when run on macOS)
 	./desktop/packaging/macos/build-dmg.sh $(VERSION)
 
 apk: ## Build Android 14-17 debug APK (Gradle Wrapper)
 	cd android && ./gradlew assembleDebug --no-daemon
 
 apk-release: ## Build signed Android 14+ release APK (prompts securely for keystore password if not set in env)
-	@if [ -z "$$KEESYNC_STORE_PASSWORD" ] && [ ! -f "$$HOME/.config/keesync/keystore.properties" ]; then \
-		read -rsp "Keystore password ($$HOME/.config/keesync/release.jks): " pw; echo; \
+	@if [ -z "$$KEELAN_STORE_PASSWORD" ] && [ ! -f "$$HOME/.config/keelan/keystore.properties" ]; then \
+		read -rsp "Keystore password ($$HOME/.config/keelan/release.jks): " pw; echo; \
 		cd android && \
-			KEESYNC_STORE_FILE="$${KEESYNC_STORE_FILE:-$$HOME/.config/keesync/release.jks}" \
-			KEESYNC_KEY_ALIAS="$${KEESYNC_KEY_ALIAS:-keesync}" \
-			KEESYNC_STORE_PASSWORD="$$pw" \
-			KEESYNC_KEY_PASSWORD="$$pw" \
+			KEELAN_STORE_FILE="$${KEELAN_STORE_FILE:-$$HOME/.config/keelan/release.jks}" \
+			KEELAN_KEY_ALIAS="$${KEELAN_KEY_ALIAS:-keelan}" \
+			KEELAN_STORE_PASSWORD="$$pw" \
+			KEELAN_KEY_PASSWORD="$$pw" \
 			./gradlew assembleRelease --no-daemon; \
 	else \
 		cd android && ./gradlew assembleRelease --no-daemon; \

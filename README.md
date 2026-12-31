@@ -6,7 +6,7 @@
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Support on Ko-fi](https://img.shields.io/badge/Support%20on-Ko--fi-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/sisco70)
 
-Fast, battery-efficient, local-network synchronization for **KeePass (`.kdbx`)** databases across **Android (KeePassDX)**, **Ubuntu / Linux**, **macOS**, and **Windows 10/11 (KeePassXC)** using a lightweight, multi-user self-hosted server.
+Fast, battery-efficient, local-network synchronization for **[KeePass](https://keepass.info/) (`.kdbx`)** databases across **Android ([KeePassDX](https://www.keepassdx.com/))**, **Ubuntu / Linux**, **macOS**, and **Windows 10/11 ([KeePassXC](https://keepassxc.org/))** using a lightweight, multi-user self-hosted server.
 
 - **Zero-Knowledge & LAN-only**: never asks for or stores your KeePass master password; works strictly on your local network over **TLS 1.3** with strict **X.509 certificate pinning**.
 - **Consistent native UI across all platforms**: clean desktop apps (Go + Wails v3) for **Ubuntu**, **macOS**, and **Windows** with one-click background daemon control, plus a native **Android 14+** app (Kotlin + Material 3) with permanent SAF URIs (`content://net.guarnie.keelan.documents/document/<db>.kdbx`) for KeePassDX.

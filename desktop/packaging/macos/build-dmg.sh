@@ -23,7 +23,7 @@ if [ "$(uname -s)" = "Darwin" ]; then
   (cd "$DESKTOP_DIR" && CGO_ENABLED=0 GOOS=darwin GOARCH="$ARCH" go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o "$APP_BUNDLE/Contents/MacOS/keesync" ./cmd/keesync)
   chmod 0755 "$APP_BUNDLE/Contents/MacOS/keesync"
 
-  (cd "$DESKTOP_DIR" && CGO_ENABLED=1 CGO_LDFLAGS="-framework UniformTypeIdentifiers" GOOS=darwin GOARCH="$ARCH" go build -tags "production" -trimpath -ldflags="-s -w" -o "$APP_BUNDLE/Contents/MacOS/KeeSync" ./cmd/keesync-ui)
+  (cd "$DESKTOP_DIR" && CGO_ENABLED=1 CGO_LDFLAGS="-framework UniformTypeIdentifiers" GOOS=darwin GOARCH="$ARCH" go build -tags "production" -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o "$APP_BUNDLE/Contents/MacOS/KeeSync" ./cmd/keesync-ui)
   chmod 0755 "$APP_BUNDLE/Contents/MacOS/KeeSync"
 
   # Generate native Retina KeeSync.icns from icon.png

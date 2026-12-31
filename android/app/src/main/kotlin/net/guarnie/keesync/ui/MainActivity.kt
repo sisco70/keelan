@@ -191,6 +191,7 @@ private fun KeeSyncScreen(
     var deviceInput by remember { mutableStateOf(config?.deviceName ?: (Build.MODEL ?: "android")) }
     var showUriPair by remember { mutableStateOf(false) }
     var showLogsDialog by remember { mutableStateOf(false) }
+    var showAboutDialog by remember { mutableStateOf(false) }
     var showAddDbDialog by remember { mutableStateOf(false) }
     var pendingRemoveDb by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -458,6 +459,9 @@ private fun KeeSyncScreen(
                 actions = {
                     TextButton(onClick = { showLogsDialog = true }) {
                         Text("Logs")
+                    }
+                    TextButton(onClick = { showAboutDialog = true }) {
+                        Text("About")
                     }
                 },
             )
@@ -911,21 +915,8 @@ private fun KeeSyncScreen(
                     }
                 }
             }
-            Spacer(modifier = Modifier.height(52.dp))
+            Spacer(modifier = Modifier.height(12.dp))
         }
-
-            KofiSupportPill(
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = 16.dp, bottom = 12.dp),
-                onClick = {
-                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://ko-fi.com/sisco70"))
-                    try {
-                        context.startActivity(intent)
-                    } catch (_: Exception) {
-                    }
-                },
-            )
         }
     }
 
@@ -1125,6 +1116,84 @@ private fun KeeSyncScreen(
                         "Clear",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+            },
+        )
+    }
+
+    if (showAboutDialog) {
+        val appVersion = remember(context) {
+            runCatching {
+                context.packageManager.getPackageInfo(context.packageName, 0).versionName
+            }.getOrNull().orEmpty().ifBlank { "0.1.6" }
+        }
+        val openExternal: (String) -> Unit = { url ->
+            try {
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+            } catch (_: Exception) {
+            }
+        }
+
+        AlertDialog(
+            onDismissRequest = { showAboutDialog = false },
+            title = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    KeeSyncEmblem(modifier = Modifier.size(40.dp))
+                    Column {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                "KeeSync",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                            ) {
+                                Text(
+                                    text = if (appVersion.startsWith("v")) appVersion else "v$appVersion",
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "Private, local-network sync for your KeePass vaults across Android, Linux, and macOS — no cloud required.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    HorizontalDivider()
+                    AboutInfoRow("Author", "Francesco Guarnieri (@sisco70)")
+                    AboutInfoRow("License", "Apache License 2.0")
+                    AboutInfoRow("Client", "Android 14+ · Kotlin Compose", mono = true)
+                    AboutInfoRow("Protocol", "HTTPS v1 · TLS 1.3 · CAS", mono = true)
+                    HorizontalDivider()
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        GitHubLinkPill(onClick = { openExternal("https://github.com/sisco70/keesync") })
+                        KofiLinkPill(onClick = { openExternal("https://ko-fi.com/sisco70") })
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = { showAboutDialog = false }) {
+                    Text("Close")
                 }
             },
         )
@@ -1524,19 +1593,104 @@ private fun formatTime(epochMs: Long): String =
         .withZone(ZoneId.systemDefault())
         .format(Instant.ofEpochMilli(epochMs))
 
+@Composable
+private fun AboutInfoRow(label: String, value: String, mono: Boolean = false) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodySmall,
+            fontFamily = if (mono) FontFamily.Monospace else FontFamily.SansSerif,
+            fontWeight = if (mono) FontWeight.Medium else FontWeight.SemiBold,
+        )
+    }
+}
+
+@Composable
+private fun KeeSyncEmblem(modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        drawRoundRect(
+            color = Color(0xFF1B6E38),
+            cornerRadius = CornerRadius(w * 0.22f, h * 0.22f),
+        )
+        drawCircle(
+            color = Color(0xFF237D42),
+            radius = w * 0.42f,
+        )
+        // Key ring + shaft
+        val stroke = Stroke(width = w * 0.065f)
+        drawCircle(
+            color = Color.White,
+            radius = w * 0.11f,
+            center = Offset(w * 0.38f, h * 0.50f),
+            style = stroke,
+        )
+        drawLine(
+            color = Color.White,
+            start = Offset(w * 0.49f, h * 0.50f),
+            end = Offset(w * 0.72f, h * 0.50f),
+            strokeWidth = w * 0.065f,
+        )
+        drawLine(
+            color = Color.White,
+            start = Offset(w * 0.62f, h * 0.50f),
+            end = Offset(w * 0.62f, h * 0.60f),
+            strokeWidth = w * 0.065f,
+        )
+        drawLine(
+            color = Color.White,
+            start = Offset(w * 0.71f, h * 0.50f),
+            end = Offset(w * 0.71f, h * 0.58f),
+            strokeWidth = w * 0.065f,
+        )
+    }
+}
+
+@Composable
+private fun GitHubLinkPill(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier
+            .clip(RoundedCornerShape(999.dp))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(999.dp),
+        color = Color.Transparent,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Text(
+            text = "GitHub",
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}
+
 /**
- * Lightweight, coral-tinted Ko-fi support pill anchored in the bottom-right corner
- * with a vector coffee-cup-and-heart icon drawn via Compose Canvas.
+ * Coral-tinted Ko-fi link pill with a vector coffee-cup-and-heart icon drawn via Compose Canvas.
  */
 @Composable
-private fun KofiSupportPill(
+private fun KofiLinkPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val isDark = isSystemInDarkTheme()
     val kofiCoral = Color(0xFFFF5E5B)
     val bgColor = if (isDark) Color(0xFF2B1B1B) else Color(0xFFFFF1F1)
-    val borderColor = kofiCoral.copy(alpha = if (isDark) 0.45f else 0.38f)
+    val borderColor = kofiCoral.copy(alpha = if (isDark) 0.48f else 0.42f)
     val textColor = if (isDark) Color(0xFFFF9B99) else Color(0xFFD63B38)
 
     Surface(
@@ -1546,14 +1700,13 @@ private fun KofiSupportPill(
         shape = RoundedCornerShape(999.dp),
         color = bgColor,
         border = BorderStroke(1.dp, borderColor),
-        shadowElevation = 2.dp,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Canvas(modifier = Modifier.size(16.dp)) {
+            Canvas(modifier = Modifier.size(15.dp)) {
                 val w = size.width
                 val h = size.height
                 drawRoundRect(
@@ -1583,7 +1736,7 @@ private fun KofiSupportPill(
                 drawPath(path = heart, color = Color.White)
             }
             Text(
-                text = "Support on Ko-fi",
+                text = "Ko-fi",
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.SemiBold,
                 color = textColor,

@@ -19,10 +19,42 @@ import (
 	"keesync/desktop/internal/syncer"
 )
 
+// version is injected at build time via -ldflags "-X main.version=...".
+var version = "0.1.7"
+
 // App exposes desktop UI actions (pairing, sync, import/export, daemon control, logs) to the Wails v3 frontend.
 type App struct {
 	ctx   context.Context
 	wails *application.App
+}
+
+type AboutInfo struct {
+	Version     string `json:"version"`
+	Description string `json:"description"`
+	Author      string `json:"author"`
+	License     string `json:"license"`
+	Client      string `json:"client"`
+	Protocol    string `json:"protocol"`
+	RepoURL     string `json:"repoUrl"`
+	KofiURL     string `json:"kofiUrl"`
+}
+
+// GetAbout returns version, author, and general metadata for the About dialog.
+func (a *App) GetAbout() AboutInfo {
+	platform := "Linux"
+	if goruntime.GOOS == "darwin" {
+		platform = "macOS"
+	}
+	return AboutInfo{
+		Version:     version,
+		Description: "Private, local-network sync for your KeePass vaults across Android, Linux, and macOS — no cloud required.",
+		Author:      "Francesco Guarnieri (@sisco70)",
+		License:     "Apache License 2.0",
+		Client:      fmt.Sprintf("%s · Go · Wails v3", platform),
+		Protocol:    "HTTPS v1 · TLS 1.3 · CAS",
+		RepoURL:     "https://github.com/sisco70/keesync",
+		KofiURL:     "https://ko-fi.com/sisco70",
+	}
 }
 
 // NewApp constructs a new Wails App service instance.

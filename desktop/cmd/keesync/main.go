@@ -40,6 +40,8 @@ func main() {
 		cmdResolve()
 	case "daemon":
 		cmdDaemon(os.Args[2:])
+	case "about":
+		cmdAbout()
 	case "version", "-v", "--version":
 		fmt.Println("keesync", version)
 	default:
@@ -58,7 +60,18 @@ Usage:
   keesync sync                 Sync all configured databases now
   keesync status               Show local and server status for all databases
   keesync resolve              Merge pending conflicts via keepassxc-cli
-  keesync daemon [--interval 15s]  Run silent background sync daemon (watches all DBs)`)
+  keesync daemon [--interval 15s]  Run silent background sync daemon (watches all DBs)
+  keesync about                Show version, author, license, and project links`)
+}
+
+func cmdAbout() {
+	fmt.Printf("KeeSync v%s\n", strings.TrimPrefix(version, "v"))
+	fmt.Println("Private, local-network sync for your KeePass vaults across Android, Linux, and macOS — no cloud required.")
+	fmt.Println()
+	fmt.Println("  Author:   Francesco Guarnieri (@sisco70)")
+	fmt.Println("  License:  Apache License 2.0")
+	fmt.Println("  GitHub:   https://github.com/sisco70/keesync")
+	fmt.Println("  Ko-fi:    https://ko-fi.com/sisco70")
 }
 
 func cmdPair(args []string) {

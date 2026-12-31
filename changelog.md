@@ -1,6 +1,11 @@
 # CHANGELOG
 
 
+### 0.1.7
+- Added an **About** dialog (version, clear description, author, license, client/protocol info, and clickable GitHub + Ko-fi icon pills) to both Desktop (`keesync-ui`) and Android (`MainActivity.kt`), plus `keesync about` in the CLI, and removed the floating bottom-right Ko-fi pill from the main screens.
+- Wired build-time version injection (`-X main.version=${VERSION}`) into `keesync-ui` in `build-deb.sh` and `build-dmg.sh`.
+- Added an automatic macOS Gatekeeper quarantine-removal note (`xattr -dr com.apple.quarantine /Applications/KeeSync.app`) to GitHub Release notes in `.github/workflows/release.yml`.
+
 ### 0.1.6
 - Upgraded desktop GUI (`keesync-ui`) from Wails v2 to **Wails `v3.2.0`** (`application.New`, Wails v3 service bindings, native `Dialog`/`Browser` managers, `/wails/runtime.js` ES module calls, and `-tags gtk3` for Ubuntu 24+ WebKitGTK 4.1).
 - Documented macOS Gatekeeper quarantine removal (`xattr -dr com.apple.quarantine /Applications/KeeSync.app`) for ad-hoc signed GitHub Release `.dmg` builds in `README.md`.

@@ -156,4 +156,9 @@ jobs:
         with:
           tag_name: ${{ github.event.inputs.tag || github.ref_name }}
           generate_release_notes: true
+          body: |
+            > **macOS note:** `KeeSync.app` is ad-hoc signed (not Apple-notarized). After dragging `KeeSync.app` to `Applications`, run once in Terminal to clear the browser quarantine flag:
+            > ```bash
+            > xattr -dr com.apple.quarantine /Applications/KeeSync.app
+            > ```
           files: dist/*

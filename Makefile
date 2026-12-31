@@ -45,8 +45,18 @@ dmg: ## Build macOS .dmg (includes native KeeSync.app + daemon when run on macOS
 apk: ## Build Android 14-17 debug APK (Gradle Wrapper)
 	cd android && ./gradlew assembleDebug --no-daemon
 
-apk-release: ## Build signed Android 14-17 release APK (uses ~/.config/keesync/keystore.properties or KEESYNC_* env vars)
-	cd android && ./gradlew assembleRelease --no-daemon
+apk-release: ## Build signed Android 14+ release APK (prompts securely for keystore password if not set in env)
+	@if [ -z "$$KEESYNC_STORE_PASSWORD" ] && [ ! -f "$$HOME/.config/keesync/keystore.properties" ]; then \
+		read -rsp "Keystore password ($$HOME/.config/keesync/release.jks): " pw; echo; \
+		cd android && \
+			KEESYNC_STORE_FILE="$${KEESYNC_STORE_FILE:-$$HOME/.config/keesync/release.jks}" \
+			KEESYNC_KEY_ALIAS="$${KEESYNC_KEY_ALIAS:-keesync}" \
+			KEESYNC_STORE_PASSWORD="$$pw" \
+			KEESYNC_KEY_PASSWORD="$$pw" \
+			./gradlew assembleRelease --no-daemon; \
+	else \
+		cd android && ./gradlew assembleRelease --no-daemon; \
+	fi
 
 install-android: apk ## Build and install debug APK via adb on connected device
 	"$(ADB)" install -r android/app/build/outputs/apk/debug/app-debug.apk

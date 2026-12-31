@@ -19,7 +19,7 @@ import (
 )
 
 // version is injected at build time via -ldflags "-X main.version=...".
-var version = "0.3.1"
+var version = "0.3.2"
 
 // App exposes desktop UI actions (pairing, sync, import/export, daemon control, logs) to the Wails v3 frontend.
 type App struct {

@@ -20,8 +20,8 @@ if [ "$(uname -s)" = "Darwin" ]; then
   APP_BUNDLE="$STAGE_DIR/KeeLan.app"
   mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources"
 
-  (cd "$DESKTOP_DIR" && CGO_ENABLED=0 GOOS=darwin GOARCH="$ARCH" go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o "$APP_BUNDLE/Contents/MacOS/keelan" ./cmd/keelan)
-  chmod 0755 "$APP_BUNDLE/Contents/MacOS/keelan"
+  (cd "$DESKTOP_DIR" && CGO_ENABLED=0 GOOS=darwin GOARCH="$ARCH" go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o "$APP_BUNDLE/Contents/MacOS/keelan-daemon" ./cmd/keelan)
+  chmod 0755 "$APP_BUNDLE/Contents/MacOS/keelan-daemon"
 
   (cd "$DESKTOP_DIR" && CGO_ENABLED=1 CGO_LDFLAGS="-framework UniformTypeIdentifiers" GOOS=darwin GOARCH="$ARCH" go build -tags "production" -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o "$APP_BUNDLE/Contents/MacOS/KeeLan" ./cmd/keelan-ui)
   chmod 0755 "$APP_BUNDLE/Contents/MacOS/KeeLan"

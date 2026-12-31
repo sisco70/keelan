@@ -1,6 +1,11 @@
 # CHANGELOG
 
 
+### 0.3.2
+- Fixed duplicate macOS Dock icons when running the background daemon: renamed the bundled macOS daemon binary inside `KeeLan.app/Contents/MacOS/` from `keelan` to `keelan-daemon` (avoiding a case-insensitive APFS filename collision with the `KeeLan` GUI executable), added `ProcessType=Background` to the LaunchAgent plist, and auto-reloaded updated LaunchAgents on startup.
+- Persisted **Stop daemon** across macOS reboots (`launchctl unload -w`).
+- Disabled `autocapitalize`, `autocorrect`, `spellcheck`, and `autocomplete` on desktop UI text inputs (server host, PIN, folder path, pairing URI) so macOS WKWebView no longer auto-capitalizes hostnames.
+
 ### 0.3.1
 - Removed legacy backwards-compatibility code (`kp-sync`/`keesync` `.deb` `Replaces`/`Conflicts`, legacy single-DB config/state migration fields, and legacy verbose pairing URI parameters).
 - Updated GitHub Actions in `.github/workflows/release.yml` to Node 24-native versions (`checkout@v7`, `setup-go@v7`, `setup-java@v6`, `upload-artifact@v7`, `download-artifact@v8`, `action-gh-release@v3`) and configured `cache-dependency-path` for `server/go.sum` and `desktop/go.sum`.

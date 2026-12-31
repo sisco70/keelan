@@ -24,7 +24,7 @@ func toggleDaemonOS() (bool, error) {
 			return false, fmt.Errorf("move KeeLan.app to Applications first")
 		}
 		if isDaemonActive() {
-			err := exec.Command("launchctl", "unload", plist).Run()
+			err := exec.Command("launchctl", "unload", "-w", plist).Run()
 			return isDaemonActive(), err
 		}
 		err := exec.Command("launchctl", "load", "-w", plist).Run()
@@ -40,7 +40,9 @@ func toggleDaemonOS() (bool, error) {
 }
 
 // ensureMacOSLaunchAgent creates or updates ~/Library/LaunchAgents/net.guarnie.keelan.plist
-// pointing to the keelan binary bundled inside KeeLan.app/Contents/MacOS/.
+// pointing to the keelan-daemon binary bundled inside KeeLan.app/Contents/MacOS/.
+// Note: macOS APFS is case-insensitive by default, so the daemon binary must NOT be named
+// "keelan" alongside the GUI executable "KeeLan" in the same directory.
 // If autoLoad is true and the plist did not previously exist, it loads the LaunchAgent automatically.
 func ensureMacOSLaunchAgent(autoLoad bool) string {
 	exe, err := os.Executable()
@@ -54,7 +56,7 @@ func ensureMacOSLaunchAgent(autoLoad bool) string {
 	if strings.HasPrefix(exe, "/Volumes/") {
 		return ""
 	}
-	daemonBin := filepath.Join(filepath.Dir(exe), "keelan")
+	daemonBin := filepath.Join(filepath.Dir(exe), "keelan-daemon")
 	if _, err := os.Stat(daemonBin); err != nil {
 		if lp, lerr := exec.LookPath("keelan"); lerr == nil {
 			daemonBin = lp
@@ -90,6 +92,8 @@ func ensureMacOSLaunchAgent(autoLoad bool) string {
     </array>
     <key>RunAtLoad</key>
     <true/>
+    <key>ProcessType</key>
+    <string>Background</string>
     <key>KeepAlive</key>
     <dict>
         <key>PathState</key>
@@ -106,12 +110,17 @@ func ensureMacOSLaunchAgent(autoLoad bool) string {
 </plist>
 `, daemonBin, daemonBin)
 
+	updated := false
 	if prev, rerr := os.ReadFile(plistPath); rerr != nil || string(prev) != content {
 		if err := os.WriteFile(plistPath, []byte(content), 0o644); err != nil {
 			return ""
 		}
+		updated = !isNew
 	}
-	if autoLoad && isNew && !isDaemonActive() {
+	if updated && isDaemonActive() {
+		_ = exec.Command("launchctl", "unload", plistPath).Run()
+		_ = exec.Command("launchctl", "load", "-w", plistPath).Run()
+	} else if autoLoad && isNew && !isDaemonActive() {
 		_ = exec.Command("launchctl", "load", "-w", plistPath).Run()
 	}
 	return plistPath

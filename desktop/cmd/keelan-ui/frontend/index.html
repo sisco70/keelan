@@ -413,16 +413,16 @@
           <div class="title">Pair with short PIN</div>
           <div class="field">
             <label>Server (default port 8443)</label>
-            <input id="pinHostIn" value="${esc(pinHost)}" placeholder="hostname or IP address" oninput="pinHost=this.value;pairErr='';" />
+            <input id="pinHostIn" value="${esc(pinHost)}" placeholder="hostname or IP address" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" oninput="pinHost=this.value;pairErr='';updatePinBtn();" />
           </div>
           <div class="field">
             <label>PIN (XXXX-XXXX)</label>
-            <input id="pinValIn" value="${esc(pinValue)}" placeholder="XXXX-XXXX" oninput="pinValue=formatPinInput(this.value);this.value=pinValue;pairErr='';updatePinBtn();" />
+            <input id="pinValIn" value="${esc(pinValue)}" placeholder="XXXX-XXXX" autocorrect="off" spellcheck="false" autocomplete="off" oninput="pinValue=formatPinInput(this.value);this.value=pinValue;pairErr='';updatePinBtn();" />
           </div>
           <div class="field">
             <label>Local KeePass folder</label>
             <div class="row-between">
-              <input value="${esc(pairFolder)}" oninput="pairFolder=this.value;" />
+              <input value="${esc(pairFolder)}" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" oninput="pairFolder=this.value;" />
               <button class="btn btn-tonal" onclick="pickFolder()">Browse</button>
             </div>
           </div>
@@ -440,7 +440,7 @@
           <div class="card" style="display:flex;flex-direction:column;gap:10px;">
             <div class="field">
               <label>Compact Pairing URI (keelan://pair?...)</label>
-              <input id="uriIn" placeholder="keelan://pair?..." />
+              <input id="uriIn" placeholder="keelan://pair?..." autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" />
             </div>
             <button class="btn btn-primary btn-full" onclick="pairURI()">Connect &amp; sync</button>
           </div>

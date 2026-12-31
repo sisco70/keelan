@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"time"
 
 	"keesync/desktop/internal/client"
@@ -287,10 +288,37 @@ func (s *Syncer) ExportToFile(dbID, dstPath string) error {
 	return nil
 }
 
+func findKeepassXCCLI() (string, error) {
+	if p, err := exec.LookPath("keepassxc-cli"); err == nil {
+		return p, nil
+	}
+	var candidates []string
+	switch runtime.GOOS {
+	case "windows":
+		candidates = []string{
+			filepath.Join(os.Getenv("ProgramFiles"), "KeePassXC", "keepassxc-cli.exe"),
+			filepath.Join(os.Getenv("ProgramFiles(x86)"), "KeePassXC", "keepassxc-cli.exe"),
+		}
+	case "darwin":
+		candidates = []string{
+			"/Applications/KeePassXC.app/Contents/MacOS/keepassxc-cli",
+		}
+	}
+	for _, c := range candidates {
+		if c != "" {
+			if _, err := os.Stat(c); err == nil {
+				return c, nil
+			}
+		}
+	}
+	return "", errors.New("keepassxc-cli not found in PATH; install KeePassXC or merge manually via KeePassXC GUI")
+}
+
 // ResolveInteractive merges pending conflicts via keepassxc-cli for all configured databases.
 func (s *Syncer) ResolveInteractive(ctx context.Context) error {
-	if _, err := exec.LookPath("keepassxc-cli"); err != nil {
-		return errors.New("keepassxc-cli not found in PATH; install KeePassXC or merge manually via KeePassXC GUI")
+	cliBin, err := findKeepassXCCLI()
+	if err != nil {
+		return err
 	}
 
 	if _, err := s.SyncAll(ctx); err != nil {
@@ -320,7 +348,7 @@ func (s *Syncer) ResolveInteractive(ctx context.Context) error {
 				return err
 			}
 			fmt.Printf("\nMerging conflict %s into %s via keepassxc-cli...\n", c.Name, localFile)
-			cmd := exec.CommandContext(ctx, "keepassxc-cli", "merge", "-s", localFile, localConflictPath)
+			cmd := exec.CommandContext(ctx, cliBin, "merge", "-s", localFile, localConflictPath)
 			cmd.Stdin = os.Stdin
 			cmd.Stdout = os.Stdout
 			cmd.Stderr = os.Stderr

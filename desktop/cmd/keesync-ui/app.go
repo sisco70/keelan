@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	goruntime "runtime"
 	"strings"
@@ -20,7 +19,7 @@ import (
 )
 
 // version is injected at build time via -ldflags "-X main.version=...".
-var version = "0.1.7"
+var version = "0.2.0"
 
 // App exposes desktop UI actions (pairing, sync, import/export, daemon control, logs) to the Wails v3 frontend.
 type App struct {
@@ -42,12 +41,15 @@ type AboutInfo struct {
 // GetAbout returns version, author, and general metadata for the About dialog.
 func (a *App) GetAbout() AboutInfo {
 	platform := "Linux"
-	if goruntime.GOOS == "darwin" {
+	switch goruntime.GOOS {
+	case "darwin":
 		platform = "macOS"
+	case "windows":
+		platform = "Windows"
 	}
 	return AboutInfo{
 		Version:     version,
-		Description: "Private, local-network sync for your KeePass vaults across Android, Linux, and macOS — no cloud required.",
+		Description: "Private, local-network sync for your KeePass vaults across Android, Linux, macOS, and Windows — no cloud required.",
 		Author:      "Francesco Guarnieri (@sisco70)",
 		License:     "Apache License 2.0",
 		Client:      fmt.Sprintf("%s · Go · Wails v3", platform),
@@ -65,12 +67,10 @@ func (a *App) setWailsApp(w *application.App) {
 }
 
 // ServiceStartup is called by Wails v3 when the application initializes.
-// On macOS, it auto-registers the bundled LaunchAgent once KeeSync.app is installed.
+// On macOS/Windows, it ensures the background sync daemon is registered/started.
 func (a *App) ServiceStartup(ctx context.Context, _ application.ServiceOptions) error {
 	a.ctx = ctx
-	if goruntime.GOOS == "darwin" {
-		ensureMacOSLaunchAgent(true)
-	}
+	ensureStartupDaemon()
 	return nil
 }
 
@@ -402,106 +402,8 @@ func (a *App) OpenURL(rawURL string) {
 	}
 }
 
-// ToggleDaemon starts or stops the background sync daemon via launchd (macOS) or systemd --user (Linux).
+// ToggleDaemon starts or stops the background sync daemon via launchd (macOS),
+// systemd --user (Linux), or background process + HKCU Run key (Windows).
 func (a *App) ToggleDaemon() (bool, error) {
-	if goruntime.GOOS == "darwin" {
-		plist := ensureMacOSLaunchAgent(false)
-		if plist == "" {
-			return false, fmt.Errorf("move KeeSync.app to Applications first")
-		}
-		if isDaemonActive() {
-			err := exec.Command("launchctl", "unload", plist).Run()
-			return isDaemonActive(), err
-		}
-		err := exec.Command("launchctl", "load", "-w", plist).Run()
-		return isDaemonActive(), err
-	}
-
-	if isDaemonActive() {
-		err := exec.Command("systemctl", "--user", "stop", "keesync.service").Run()
-		return isDaemonActive(), err
-	}
-	err := exec.Command("systemctl", "--user", "enable", "--now", "keesync.service").Run()
-	return isDaemonActive(), err
-}
-
-// ensureMacOSLaunchAgent creates or updates ~/Library/LaunchAgents/net.guarnie.keesync.plist
-// pointing to the keesync binary bundled inside KeeSync.app/Contents/MacOS/.
-// If autoLoad is true and the plist did not previously exist, it loads the LaunchAgent automatically.
-func ensureMacOSLaunchAgent(autoLoad bool) string {
-	exe, err := os.Executable()
-	if err != nil {
-		return ""
-	}
-	if resolved, err := filepath.EvalSymlinks(exe); err == nil {
-		exe = resolved
-	}
-	// Avoid registering a LaunchAgent pointing into a read-only mounted .dmg volume.
-	if strings.HasPrefix(exe, "/Volumes/") {
-		return ""
-	}
-	daemonBin := filepath.Join(filepath.Dir(exe), "keesync")
-	if _, err := os.Stat(daemonBin); err != nil {
-		if lp, lerr := exec.LookPath("keesync"); lerr == nil {
-			daemonBin = lp
-		} else {
-			return ""
-		}
-	}
-
-	home, err := os.UserHomeDir()
-	if err != nil || home == "" {
-		return ""
-	}
-	agentDir := filepath.Join(home, "Library", "LaunchAgents")
-	if err := os.MkdirAll(agentDir, 0o755); err != nil {
-		return ""
-	}
-	plistPath := filepath.Join(agentDir, "net.guarnie.keesync.plist")
-	_, existed := os.Stat(plistPath)
-	isNew := existed != nil
-
-	content := fmt.Sprintf(`<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-    <key>Label</key>
-    <string>net.guarnie.keesync</string>
-    <key>ProgramArguments</key>
-    <array>
-        <string>%s</string>
-        <string>daemon</string>
-        <string>--interval</string>
-        <string>15s</string>
-    </array>
-    <key>RunAtLoad</key>
-    <true/>
-    <key>KeepAlive</key>
-    <true/>
-    <key>StandardOutPath</key>
-    <string>/tmp/keesync.out.log</string>
-    <key>StandardErrorPath</key>
-    <string>/tmp/keesync.err.log</string>
-</dict>
-</plist>
-`, daemonBin)
-
-	if prev, rerr := os.ReadFile(plistPath); rerr != nil || string(prev) != content {
-		if err := os.WriteFile(plistPath, []byte(content), 0o644); err != nil {
-			return ""
-		}
-	}
-	if autoLoad && isNew && !isDaemonActive() {
-		_ = exec.Command("launchctl", "load", "-w", plistPath).Run()
-	}
-	return plistPath
-}
-
-// isDaemonActive checks whether the background keesync service is currently running.
-func isDaemonActive() bool {
-	if goruntime.GOOS == "darwin" {
-		return exec.Command("launchctl", "list", "net.guarnie.keesync").Run() == nil
-	}
-	out, err := exec.Command("systemctl", "--user", "is-active", "keesync.service").Output()
-	return err == nil && strings.TrimSpace(string(out)) == "active"
+	return toggleDaemonOS()
 }

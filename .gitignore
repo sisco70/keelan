@@ -2,6 +2,8 @@
 server/dist/
 desktop/packaging/ubuntu/dist/
 desktop/packaging/macos/dist/
+desktop/packaging/windows/dist/
+desktop/packaging/windows/stage/
 android/.gradle/
 android/build/
 android/app/build/

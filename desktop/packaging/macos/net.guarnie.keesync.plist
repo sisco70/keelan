@@ -14,7 +14,13 @@
     <key>RunAtLoad</key>
     <true/>
     <key>KeepAlive</key>
-    <true/>
+    <dict>
+        <key>PathState</key>
+        <dict>
+            <key>/Applications/KeeSync.app/Contents/MacOS/keesync</key>
+            <true/>
+        </dict>
+    </dict>
     <key>StandardOutPath</key>
     <string>/tmp/keesync.out.log</string>
     <key>StandardErrorPath</key>

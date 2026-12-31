@@ -752,7 +752,7 @@
     async function toggleDaemon() {
       try {
         await App().ToggleDaemon();
-      } catch (e) { showToast("Daemon toggle failed (install .deb first)"); }
+      } catch (e) { showToast("Daemon toggle failed: " + e); }
       await refresh();
     }
 

@@ -78,6 +78,31 @@ jobs:
           name: macos-assets
           path: release-assets/*
 
+  build-windows:
+    name: Build Windows Installer (.exe)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: desktop/go.mod
+
+      - name: Build Windows Inno Setup installer (amd64)
+        shell: pwsh
+        run: |
+          $tag = "${{ github.event.inputs.tag }}"
+          if ([string]::IsNullOrWhiteSpace($tag)) { $tag = $env:GITHUB_REF_NAME }
+          $version = $tag.TrimStart("v")
+          .\desktop\packaging\windows\build-installer.ps1 -Version $version
+          New-Item -ItemType Directory -Force -Path release-assets | Out-Null
+          Copy-Item "desktop\packaging\windows\dist\keesync_${version}_windows_amd64_setup.exe" release-assets\
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-assets
+          path: release-assets/*
+
   build-android:
     name: Build Signed Android APK
     runs-on: ubuntu-24.04
@@ -135,7 +160,7 @@ jobs:
 
   publish-release:
     name: Publish GitHub Release
-    needs: [build-linux, build-macos, build-android]
+    needs: [build-linux, build-macos, build-windows, build-android]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4

@@ -46,6 +46,19 @@ Description: Fast LAN-only KeePass (.kdbx) sync daemon, CLI, and native GUI
  (native GTK/WebKitGTK desktop interface matching KeeSync Android).
 EOF
 
+cat > "$STAGE_DIR/DEBIAN/prerm" <<'EOF'
+#!/usr/bin/env bash
+set -e
+if [ "$1" = "remove" ] || [ "$1" = "purge" ]; then
+  pkill -x keesync >/dev/null 2>&1 || true
+  pkill -x keesync-ui >/dev/null 2>&1 || true
+  for home_dir in /home/* /root; do
+    rm -f "$home_dir/.config/systemd/user/default.target.wants/keesync.service" 2>/dev/null || true
+  done
+fi
+EOF
+chmod 0755 "$STAGE_DIR/DEBIAN/prerm"
+
 mkdir -p "$DIST_DIR"
 DEB_PATH="$DIST_DIR/keesync_${VERSION}_${ARCH}.deb"
 dpkg-deb --build --root-owner-group "$STAGE_DIR" "$DEB_PATH"

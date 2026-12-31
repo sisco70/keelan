@@ -251,7 +251,7 @@
         <rect x="3" y="1" width="13" height="9" rx="1.5"/>
         <path d="M1 13h17"/>
       </g>
-      <text x="44" y="21.5" class="font-sans panel-title">Ubuntu 24+ &amp; macOS 26+  •  Go + Wails</text>
+      <text x="44" y="21.5" class="font-sans panel-title">Linux • macOS • Windows  •  Go + Wails 3</text>
     </g>
 
     <!-- Inner Card 1: KeeSync Daemon & UI -->

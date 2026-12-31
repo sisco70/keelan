@@ -1,6 +1,11 @@
 # CHANGELOG
 
 
+### 0.2.0
+- Added full **Windows 10 / 11** desktop support: silent background sync daemon (`keesync-daemon.exe` with `CREATE_NO_WINDOW` and per-user `HKCU\...\Run` auto-start managed directly from the UI), automatic `keepassxc-cli.exe` detection, multi-resolution `keesync.ico`, per-user **Inno Setup** installer (`desktop/packaging/windows/`), and `build-windows` CI job in `.github/workflows/release.yml`.
+- Improved clean daemon teardown on uninstall across all three desktop OSes: Windows (`CurUninstallStepChanged` removes the `Run` registry entry), Ubuntu (`DEBIAN/prerm` stops processes and removes the `systemd --user` symlink), and macOS (`KeepAlive → PathState` stops `launchd` automatically when `KeeSync.app` is moved to Trash).
+- Refreshed `README.md` with a prominent **Clients at a Glance** section featuring a Light & Dark Android Material 3 showcase (`docs/screenshots/android-showcase.png`), a GitHub Releases platform table, and an updated `docs/architecture.svg` covering Linux, macOS, and Windows (Go + Wails 3).
+
 ### 0.1.7
 - Added an **About** dialog (version, clear description, author, license, client/protocol info, and clickable GitHub + Ko-fi icon pills) to both Desktop (`keesync-ui`) and Android (`MainActivity.kt`), plus `keesync about` in the CLI, and removed the floating bottom-right Ko-fi pill from the main screens.
 - Wired build-time version injection (`-X main.version=${VERSION}`) into `keesync-ui` in `build-deb.sh` and `build-dmg.sh`.

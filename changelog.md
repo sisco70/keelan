@@ -1,9 +1,10 @@
 # CHANGELOG
 
 
-### Unreleased
+### 0.3.1
 - Removed legacy backwards-compatibility code (`kp-sync`/`keesync` `.deb` `Replaces`/`Conflicts`, legacy single-DB config/state migration fields, and legacy verbose pairing URI parameters).
 - Updated GitHub Actions in `.github/workflows/release.yml` to Node 24-native versions (`checkout@v7`, `setup-go@v7`, `setup-java@v6`, `upload-artifact@v7`, `download-artifact@v8`, `action-gh-release@v3`) and configured `cache-dependency-path` for `server/go.sum` and `desktop/go.sum`.
+- Updated the Android Light & Dark showcase screenshot (`docs/screenshots/android-showcase.png`) with the **KeeLan** branding.
 
 ### 0.3.0
 - Renamed the project from **KeeSync** to **KeeLan** across server (`keelan-server`), desktop (`keelan`, `keelan-ui`), Android (`net.guarnie.keelan`), pairing URIs (`keelan://pair?...`), config directories (`~/.config/keelan/`), packaging, CI/CD, and documentation.

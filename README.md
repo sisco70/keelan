@@ -16,16 +16,17 @@ Fast, battery-efficient, local-network synchronization for **[KeePass](https://k
 
 ---
 
-## Clients at a Glance
+## Server & Clients at a Glance
 
-Download pre-built installers and signed APKs directly from **[GitHub Releases](https://github.com/sisco70/keelan/releases)**.
+Download pre-built installers, static server binaries, and signed APKs from **[GitHub Releases](https://github.com/sisco70/keelan/releases)** — or pull the multi-arch server container from **[GitHub Container Registry](https://github.com/sisco70/keelan/pkgs/container/keelan-server)**.
 
 ![KeeLan Android Light & Dark](docs/screenshots/android-showcase.png)
 
 *Shown above: **Android 14+** (Material 3 Light & Dark). The **Ubuntu / Linux**, **macOS**, and **Windows 10/11** desktop apps mirror the exact same layout and workflow, adding a one-click **Start / Stop daemon** toggle.*
 
-| Platform | Package | Highlights |
+| Component | Package / Image | Highlights |
 | :--- | :--- | :--- |
+| **Server (`keelan-server`)** | `ghcr.io/sisco70/keelan-server:latest` · `keelan-server_<ver>_linux_{amd64,arm64}` | Single Go binary (`FROM scratch`, ~15 MB RAM) · TLS 1.3 · CAS · optional `/admin` Web UI |
 | **Android 14+** | `keelan-<ver>.apk` | Signed release APK · Self-register / QR / PIN · permanent SAF URIs for **KeePassDX** |
 | **Ubuntu / Linux** | `keelan_<ver>_amd64.deb` | Native GTK / WebKitGTK UI · `systemd --user` daemon · **KeePassXC** |
 | **macOS 26+** | `keelan_<ver>_macos_arm64.dmg` | Drag-and-drop `KeeLan.app` · auto `launchd` daemon · **KeePassXC** |
@@ -158,6 +159,9 @@ curl -fsSL https://raw.githubusercontent.com/sisco70/keelan/main/server/install-
 
 ### Server Admin Web UI *(Optional)*
 When `KP_ADMIN_PASSWORD` is configured on the server, open `https://<server>:8443/admin` in any browser on your LAN:
+
+![KeeLan Server Admin Web UI](docs/screenshots/admin-web.png)
+
 - **Toggle Open LAN Registration (ON/OFF)** at any time (persisted across restarts).
 - **View users**, vault counts, and storage usage *(vault contents remain zero-knowledge)*.
 - **Issue a Recovery PIN / QR** if a user loses all their devices, **Revoke** a user's token immediately, **Delete** a user, or pre-create users manually.

@@ -33,10 +33,15 @@ func setupTestServer(t *testing.T) (*httptest.Server, *users.Manager, *api.PinMa
 	}
 	pm := api.NewPinManager(filepath.Join(dir, "config"))
 	pairCfg := &api.PairConfig{
-		CertDER:     []byte{0x30, 0x82},
-		Fingerprint: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
-		Subnet:      "192.168.0.0/24",
-		PinManager:  pm,
+		Version:       "0.4.0",
+		ConfigDir:     filepath.Join(dir, "config"),
+		CertDER:       []byte{0x30, 0x82},
+		Fingerprint:   "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+		AdvertiseHost: "keelan.lan",
+		Subnet:        "192.168.0.0/24",
+		PinManager:    pm,
+		AllowRegister: true,
+		MaxUsers:      10,
 	}
 	srv := httptest.NewServer(api.NewServer(ms, um, 10, pairCfg))
 	t.Cleanup(srv.Close)
@@ -278,5 +283,152 @@ func TestConflictsEndpoints(t *testing.T) {
 	delResp.Body.Close()
 	if delResp.StatusCode != http.StatusNoContent {
 		t.Fatalf("expected 204 No Content, got %d", delResp.StatusCode)
+	}
+}
+
+func TestOpenRegisterConcurrentPinsAndAdminWeb(t *testing.T) {
+	dir := t.TempDir()
+	cfgDir := filepath.Join(dir, "config")
+	ms := store.NewMulti(dir, 3)
+	um := users.NewManager(cfgDir)
+	pm := api.NewPinManager(cfgDir)
+
+	// 1. Without AdminPassword, /admin returns 404
+	noAdminSrv := httptest.NewServer(api.NewServer(ms, um, 10, &api.PairConfig{
+		ConfigDir:     cfgDir,
+		CertDER:       []byte{0x30, 0x82},
+		Fingerprint:   "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+		PinManager:    pm,
+		AllowRegister: true,
+		MaxUsers:      10,
+	}))
+	defer noAdminSrv.Close()
+	r404 := doReq(t, http.MethodGet, noAdminSrv.URL+"/admin", "", nil, nil)
+	r404.Body.Close()
+	if r404.StatusCode != http.StatusNotFound {
+		t.Fatalf("expected 404 when KP_ADMIN_PASSWORD is empty, got %d", r404.StatusCode)
+	}
+
+	// 2. Server with Open LAN Registration + /admin Web UI enabled
+	srv := httptest.NewServer(api.NewServer(ms, um, 10, &api.PairConfig{
+		Version:       "0.4.0",
+		ConfigDir:     cfgDir,
+		CertDER:       []byte{0x30, 0x82},
+		Fingerprint:   "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+		AdvertiseHost: "keelan.lan",
+		Subnet:        "192.168.0.0/24",
+		PinManager:    pm,
+		AdminPassword: "super-secret-admin-pass",
+		AllowRegister: true,
+		MaxUsers:      10,
+	}))
+	defer srv.Close()
+
+	// 3. New user self-registers via POST /v1/register
+	regBody, _ := json.Marshal(map[string]string{"user": "alex"})
+	regResp := doReq(t, http.MethodPost, srv.URL+"/v1/register", "", regBody, nil)
+	var regData struct {
+		User  string `json:"user"`
+		Token string `json:"token"`
+	}
+	_ = json.NewDecoder(regResp.Body).Decode(&regData)
+	regResp.Body.Close()
+	if regResp.StatusCode != http.StatusCreated || regData.User != "alex" || regData.Token == "" {
+		t.Fatalf("register alex failed: status=%d data=%+v", regResp.StatusCode, regData)
+	}
+
+	// 4. Re-registering existing user (even different case) MUST fail with 409 Conflict
+	dupBody, _ := json.Marshal(map[string]string{"user": "Alex"})
+	dupResp := doReq(t, http.MethodPost, srv.URL+"/v1/register", "", dupBody, nil)
+	dupResp.Body.Close()
+	if dupResp.StatusCode != http.StatusConflict {
+		t.Fatalf("expected 409 Conflict for duplicate username Alex, got %d", dupResp.StatusCode)
+	}
+
+	// 5. Second user "sara" registers, and both alex & sara generate concurrent self-service PINs
+	saraRegBody, _ := json.Marshal(map[string]string{"user": "sara"})
+	saraReg := doReq(t, http.MethodPost, srv.URL+"/v1/register", "", saraRegBody, nil)
+	var saraData struct {
+		Token string `json:"token"`
+	}
+	_ = json.NewDecoder(saraReg.Body).Decode(&saraData)
+	saraReg.Body.Close()
+
+	alexPairResp := doReq(t, http.MethodPost, srv.URL+"/v1/me/pair", regData.Token, nil, nil)
+	var alexPair struct {
+		User string `json:"user"`
+		PIN  string `json:"pin"`
+	}
+	_ = json.NewDecoder(alexPairResp.Body).Decode(&alexPair)
+	alexPairResp.Body.Close()
+
+	saraPairResp := doReq(t, http.MethodPost, srv.URL+"/v1/me/pair", saraData.Token, nil, nil)
+	var saraPair struct {
+		User string `json:"user"`
+		PIN  string `json:"pin"`
+	}
+	_ = json.NewDecoder(saraPairResp.Body).Decode(&saraPair)
+	saraPairResp.Body.Close()
+
+	if alexPairResp.StatusCode != http.StatusOK || saraPairResp.StatusCode != http.StatusOK {
+		t.Fatalf("concurrent /v1/me/pair failed: alex=%d sara=%d", alexPairResp.StatusCode, saraPairResp.StatusCode)
+	}
+
+	// Both PINs must remain valid concurrently
+	for _, tc := range []struct {
+		wantUser string
+		pin      string
+	}{
+		{"alex", alexPair.PIN},
+		{"sara", saraPair.PIN},
+	} {
+		b, _ := json.Marshal(map[string]string{"pin": tc.pin})
+		r := doReq(t, http.MethodPost, srv.URL+"/v1/pair/exchange", "", b, nil)
+		var out struct {
+			User string `json:"user"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&out)
+		r.Body.Close()
+		if r.StatusCode != http.StatusOK || out.User != tc.wantUser {
+			t.Fatalf("exchange PIN for %s failed: status=%d got=%q", tc.wantUser, r.StatusCode, out.User)
+		}
+	}
+
+	// 6. /admin Web UI login, CSRF check, toggle allow_register OFF, and delete user
+	admHdr := map[string]string{"X-Requested-With": "keelan-admin"}
+	// Missing CSRF header must be 403
+	noCsrf := doReq(t, http.MethodPost, srv.URL+"/admin/api/login", "", []byte(`{"password":"super-secret-admin-pass"}`), nil)
+	noCsrf.Body.Close()
+	if noCsrf.StatusCode != http.StatusForbidden {
+		t.Fatalf("expected 403 without X-Requested-With, got %d", noCsrf.StatusCode)
+	}
+
+	loginResp := doReq(t, http.MethodPost, srv.URL+"/admin/api/login", "", []byte(`{"password":"super-secret-admin-pass"}`), admHdr)
+	cookies := loginResp.Cookies()
+	loginResp.Body.Close()
+	if loginResp.StatusCode != http.StatusOK || len(cookies) == 0 {
+		t.Fatalf("admin login failed: status=%d cookies=%d", loginResp.StatusCode, len(cookies))
+	}
+	admHdr["Cookie"] = cookies[0].Name + "=" + cookies[0].Value
+
+	// Turn off open registration via /admin/api/settings
+	setResp := doReq(t, http.MethodPost, srv.URL+"/admin/api/settings", "", []byte(`{"allow_register":false}`), admHdr)
+	setResp.Body.Close()
+	if setResp.StatusCode != http.StatusOK {
+		t.Fatalf("admin settings update failed: %d", setResp.StatusCode)
+	}
+
+	// New registration must now be rejected with 403
+	blockedResp := doReq(t, http.MethodPost, srv.URL+"/v1/register", "", []byte(`{"user":"bob"}`), nil)
+	blockedResp.Body.Close()
+	if blockedResp.StatusCode != http.StatusForbidden {
+		t.Fatalf("expected 403 when registration is disabled, got %d", blockedResp.StatusCode)
+	}
+
+	// Admin deletes sara
+	delResp := doReq(t, http.MethodDelete, srv.URL+"/admin/api/users/sara", "", nil, admHdr)
+	delResp.Body.Close()
+	if delResp.StatusCode != http.StatusNoContent {
+		t.Fatalf("expected 204 deleting sara, got %d", delResp.StatusCode)
 	}
 }

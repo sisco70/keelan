@@ -19,7 +19,7 @@ import (
 )
 
 // version is injected at build time via -ldflags "-X main.version=...".
-var version = "0.3.2"
+var version = "0.4.0"
 
 // App exposes desktop UI actions (pairing, sync, import/export, daemon control, logs) to the Wails v3 frontend.
 type App struct {
@@ -92,6 +92,7 @@ type StatusView struct {
 	DefaultDir   string   `json:"defaultDir"`
 	Reachable    bool     `json:"reachable"`
 	DaemonActive bool     `json:"daemonActive"`
+	User         string   `json:"user"`
 	Databases    []DBView `json:"databases"`
 }
 
@@ -118,6 +119,14 @@ func (a *App) GetStatus() StatusView {
 	st, _ := config.LoadState()
 	s := syncer.New(cfg)
 	reachable := s.CheckReachable(a.ctx)
+
+	var currentUser string
+	if reachable {
+		cli := client.New(cfg.Host, cfg.Fingerprint, cfg.Token, 3*time.Second)
+		if me, merr := cli.Me(a.ctx); merr == nil {
+			currentUser = me.User
+		}
+	}
 
 	dbs := make([]DBView, 0, len(cfg.Databases))
 	for _, id := range cfg.SortedDatabaseIDs() {
@@ -154,6 +163,7 @@ func (a *App) GetStatus() StatusView {
 		DefaultDir:   cfg.EffectiveDefaultDir(),
 		Reachable:    reachable,
 		DaemonActive: isDaemonActive(),
+		User:         currentUser,
 		Databases:    dbs,
 	}
 }
@@ -181,6 +191,15 @@ func (a *App) ProbeServer(rawHost string) (ProbeView, error) {
 		Fingerprint:    fp,
 		VerifyCode:     code,
 	}, nil
+}
+
+func (a *App) RegisterUser(normalizedHost, fingerprint, username, folder, deviceName string) error {
+	ex, err := client.Register(a.ctx, normalizedHost, fingerprint, username)
+	if err != nil {
+		config.AppendLog("ERR", "register", err.Error())
+		return err
+	}
+	return a.finishPairing(normalizedHost, fingerprint, ex.Token, ex.Subnet, folder, deviceName)
 }
 
 func (a *App) PairWithPIN(normalizedHost, fingerprint, pin, folder, deviceName string) error {
@@ -406,4 +425,14 @@ func (a *App) OpenURL(rawURL string) {
 // systemd --user (Linux), or background process + HKCU Run key (Windows).
 func (a *App) ToggleDaemon() (bool, error) {
 	return toggleDaemonOS()
+}
+
+// PairSelf issues a fresh 5-minute PIN and QR code for pairing another device for the current user.
+func (a *App) PairSelf() (client.PairInfo, error) {
+	cfg, err := config.LoadConfig()
+	if err != nil {
+		return client.PairInfo{}, err
+	}
+	cli := client.New(cfg.Host, cfg.Fingerprint, cfg.Token, 8*time.Second)
+	return cli.PairSelf(a.ctx)
 }

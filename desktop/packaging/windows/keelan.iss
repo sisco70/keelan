@@ -1,6 +1,6 @@
 ; Inno Setup installer script for KeeLan (Windows 10/11)
 #ifndef MyAppVersion
-  #define MyAppVersion "0.3.2"
+  #define MyAppVersion "0.4.0"
 #endif
 
 #define MyAppName "KeeLan"

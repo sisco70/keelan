@@ -1,23 +1,24 @@
 services:
   keelan-server:
-    build: .
-    image: keelan/server:latest
+    image: ghcr.io/sisco70/keelan-server:latest
     container_name: keelan-server
     restart: unless-stopped
     ports:
       # Exposed on LAN only (do not port-forward on router)
       - "${KP_PORT:-8443}:8443"
     environment:
-      # LAN IP (or hostname .local / .lan) of the Docker host / Synology NAS
-      - KP_ADVERTISE_HOST=${KP_ADVERTISE_HOST:-192.168.1.50:8443}
-      # Home Wi-Fi subnet used by Android for zero-battery offline detection
-      - KP_LAN_SUBNET=${KP_LAN_SUBNET:-192.168.1.0/24}
-      # Default user created automatically (add more: docker exec keelan-server /keelan-server -add-user maria)
-      - KP_DEFAULT_USER=${KP_DEFAULT_USER:-default}
+      # LAN IP (or hostname .local / .lan) of the server (auto-detected if empty)
+      - KP_ADVERTISE_HOST=${KP_ADVERTISE_HOST:-}
+      # LAN CIDR subnet used by Android for zero-battery offline detection (auto-detected if empty)
+      - KP_LAN_SUBNET=${KP_LAN_SUBNET:-}
+      # Allow new users on the LAN to self-register (existing usernames remain protected)
+      - KP_ALLOW_REGISTER=${KP_ALLOW_REGISTER:-true}
+      # Maximum number of users allowed to register
+      - KP_MAX_USERS=${KP_MAX_USERS:-50}
+      # Optional password to enable the /admin Web UI (disabled if empty)
+      - KP_ADMIN_PASSWORD=${KP_ADMIN_PASSWORD:-}
       # Max historical backups kept per user/database
       - KP_MAX_HISTORY=${KP_MAX_HISTORY:-50}
-      # Optional fixed token for default user (auto-generated if empty)
-      - KP_TOKEN=${KP_TOKEN:-}
     volumes:
       # Standard Linux / Raspberry Pi: ./data
       # Synology NAS:                  /volume1/docker/keelan

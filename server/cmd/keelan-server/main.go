@@ -53,10 +53,14 @@ func main() {
 		os.Exit(runHealthcheck(listenAddr, filepath.Join(dataDir, "config", "server.crt")))
 	}
 
-	advertiseHost := envOr("KP_ADVERTISE_HOST", "192.168.1.50:8443")
-	lanSubnet := envOr("KP_LAN_SUBNET", "192.168.1.0/24")
-	defaultUser := envOr("KP_DEFAULT_USER", "default")
+	detectedHost, detectedSubnet := detectLANHostAndSubnet(portFromListenAddr(listenAddr))
+	advertiseHost := envOr("KP_ADVERTISE_HOST", detectedHost)
+	lanSubnet := envOr("KP_LAN_SUBNET", detectedSubnet)
+	defaultUser := strings.TrimSpace(os.Getenv("KP_DEFAULT_USER"))
 	tokenOverride := os.Getenv("KP_TOKEN")
+	adminPassword := strings.TrimSpace(os.Getenv("KP_ADMIN_PASSWORD"))
+	allowRegister := envBoolOr("KP_ALLOW_REGISTER", true)
+	maxUsers := envIntOr("KP_MAX_USERS", 50)
 	maxHistory := envIntOr("KP_MAX_HISTORY", 50)
 	maxBodyMB := int64(envIntOr("KP_MAX_BODY_MB", 100))
 
@@ -68,9 +72,15 @@ func main() {
 	}
 
 	userMgr := users.NewManager(configDir)
-	defaultToken, err := userMgr.EnsureDefaultUser(defaultUser, tokenOverride)
-	if err != nil {
-		log.Fatalf("user setup failed: %v", err)
+	var defaultToken string
+	if defaultUser != "" || tokenOverride != "" {
+		if defaultUser == "" {
+			defaultUser = "default"
+		}
+		defaultToken, err = userMgr.EnsureDefaultUser(defaultUser, tokenOverride)
+		if err != nil {
+			log.Fatalf("user setup failed: %v", err)
+		}
 	}
 
 	pinMgr := api.NewPinManager(configDir)
@@ -130,20 +140,29 @@ func main() {
 		return
 	}
 
-	// Normal server startup: print pairing info for default user + initial PIN
-	compactURI := buildCompactPairingURI(primaryHost, serverTLS.FingerprintB64, defaultToken, lanSubnet)
-	qrPath := filepath.Join(configDir, "pair-qr-"+defaultUser+".png")
-	printPairingInfo(defaultUser, compactURI, primaryHost, verifyCode, qrPath)
-	if pin, exp, err := pinMgr.GenerateForUser(defaultUser, 5*time.Minute); err == nil {
-		printPinInfo(defaultUser, primaryHost, pin, verifyCode, exp)
+	// Normal server startup: print pairing info if a default user was configured
+	if defaultUser != "" && defaultToken != "" {
+		compactURI := buildCompactPairingURI(primaryHost, serverTLS.FingerprintB64, defaultToken, lanSubnet)
+		qrPath := filepath.Join(configDir, "pair-qr-"+defaultUser+".png")
+		printPairingInfo(defaultUser, compactURI, primaryHost, verifyCode, qrPath)
+		if pin, exp, err := pinMgr.GenerateForUser(defaultUser, 5*time.Minute); err == nil {
+			printPinInfo(defaultUser, primaryHost, pin, verifyCode, exp)
+		}
 	}
 
 	ms := store.NewMulti(dataDir, maxHistory)
 	pairCfg := &api.PairConfig{
-		CertDER:     serverTLS.Certificate.Certificate[0],
-		Fingerprint: serverTLS.Fingerprint,
-		Subnet:      lanSubnet,
-		PinManager:  pinMgr,
+		Version:        version,
+		ConfigDir:      configDir,
+		CertDER:        serverTLS.Certificate.Certificate[0],
+		Fingerprint:    serverTLS.Fingerprint,
+		FingerprintB64: serverTLS.FingerprintB64,
+		AdvertiseHost:  primaryHost,
+		Subnet:         lanSubnet,
+		PinManager:     pinMgr,
+		AdminPassword:  adminPassword,
+		AllowRegister:  allowRegister,
+		MaxUsers:       maxUsers,
 	}
 	handler := api.NewServer(ms, userMgr, maxBodyMB, pairCfg)
 	httpServer := &http.Server{
@@ -159,8 +178,9 @@ func main() {
 		},
 	}
 
-	log.Printf("keelan-server listening on https://%s (data=%s, history=%d, multi-user=true)", listenAddr, dataDir, maxHistory)
-	log.Printf("TLS SHA-256 fingerprint: %s", serverTLS.Fingerprint)
+	log.Printf("keelan-server %s listening on https://%s (host=%s, subnet=%s, register=%v, admin_ui=%v)",
+		version, listenAddr, primaryHost, lanSubnet, allowRegister, adminPassword != "")
+	log.Printf("TLS verify code: %s (SHA-256: %s)", verifyCode, serverTLS.Fingerprint)
 
 	errCh := make(chan error, 1)
 	go func() {
@@ -245,6 +265,52 @@ func envOr(k, def string) string {
 	return def
 }
 
+func portFromListenAddr(listenAddr string) string {
+	_, port, err := net.SplitHostPort(listenAddr)
+	if err != nil || port == "" {
+		return defaultPort
+	}
+	return port
+}
+
+// detectLANHostAndSubnet inspects non-loopback network interfaces to find a private LAN IPv4
+// address and its CIDR subnet, falling back to 192.168.1.50:<port> and 192.168.1.0/24.
+func detectLANHostAndSubnet(port string) (string, string) {
+	ifaces, err := net.Interfaces()
+	if err == nil {
+		for _, iface := range ifaces {
+			if iface.Flags&net.FlagUp == 0 || iface.Flags&net.FlagLoopback != 0 {
+				continue
+			}
+			low := strings.ToLower(iface.Name)
+			if strings.HasPrefix(low, "docker") || strings.HasPrefix(low, "br-") ||
+				strings.HasPrefix(low, "veth") || strings.HasPrefix(low, "virbr") ||
+				strings.HasPrefix(low, "tailscale") || strings.HasPrefix(low, "wg") {
+				continue
+			}
+			addrs, aerr := iface.Addrs()
+			if aerr != nil {
+				continue
+			}
+			for _, a := range addrs {
+				ipNet, ok := a.(*net.IPNet)
+				if !ok {
+					continue
+				}
+				ip4 := ipNet.IP.To4()
+				if ip4 == nil || !ip4.IsPrivate() {
+					continue
+				}
+				netIP := ip4.Mask(ipNet.Mask)
+				ones, _ := ipNet.Mask.Size()
+				subnet := fmt.Sprintf("%s/%d", netIP.String(), ones)
+				return net.JoinHostPort(ip4.String(), port), subnet
+			}
+		}
+	}
+	return net.JoinHostPort("192.168.1.50", port), "192.168.1.0/24"
+}
+
 func envIntOr(k string, def int) int {
 	if v := strings.TrimSpace(os.Getenv(k)); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n > 0 {
@@ -252,6 +318,18 @@ func envIntOr(k string, def int) int {
 		}
 	}
 	return def
+}
+
+func envBoolOr(k string, def bool) bool {
+	v := strings.ToLower(strings.TrimSpace(os.Getenv(k)))
+	switch v {
+	case "1", "true", "yes", "on":
+		return true
+	case "0", "false", "no", "off":
+		return false
+	default:
+		return def
+	}
 }
 
 func runHealthcheck(listenAddr, certPath string) int {

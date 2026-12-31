@@ -1,9 +1,12 @@
 package net.guarnie.keelan.ui
 
 import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.net.ConnectivityManager
 import android.net.Network
@@ -12,6 +15,7 @@ import android.net.NetworkRequest
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.util.Base64
 import androidx.core.content.ContextCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -20,9 +24,12 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -96,6 +103,7 @@ import net.guarnie.keelan.data.VaultState
 import net.guarnie.keelan.data.VaultStore
 import net.guarnie.keelan.net.LanDetector
 import net.guarnie.keelan.net.ProbedServerCert
+import net.guarnie.keelan.net.SelfPairInfo
 import net.guarnie.keelan.net.VaultApiClient
 import net.guarnie.keelan.provider.KpDocumentsProvider
 import net.guarnie.keelan.sync.SyncEngine
@@ -182,11 +190,15 @@ private fun KeeLanScreen(
     val snackbarHostState = remember { SnackbarHostState() }
 
     var config by remember { mutableStateOf(prefs.loadConfig()) }
+    var setupNewUserTab by remember { mutableStateOf(true) }
     var pairingUri by remember { mutableStateOf(incomingUri ?: "") }
     var pinHostInput by remember { mutableStateOf("") }
+    var regUsernameInput by remember { mutableStateOf("") }
     var pinField by remember { mutableStateOf(TextFieldValue("")) }
     var pinErrorMsg by remember { mutableStateOf<String?>(null) }
     var pendingPinProbe by remember { mutableStateOf<ProbedServerCert?>(null) }
+    var pendingProbeIsRegister by remember { mutableStateOf(false) }
+    var activeSelfPair by remember { mutableStateOf<SelfPairInfo?>(null) }
     var dbIdInput by remember { mutableStateOf("main") }
     var deviceInput by remember { mutableStateOf(config?.deviceName ?: (Build.MODEL ?: "android")) }
     var showUriPair by remember { mutableStateOf(false) }
@@ -261,8 +273,9 @@ private fun KeeLanScreen(
         }
     }
 
-    fun startPinProbe() {
+    fun startPinProbe(isRegister: Boolean = false) {
         pinErrorMsg = null
+        pendingProbeIsRegister = isRegister
         busy = true
         scope.launch {
             val probed = withContext(Dispatchers.IO) {
@@ -275,6 +288,22 @@ private fun KeeLanScreen(
                 pinErrorMsg = "Server unreachable: ${err.message}"
             }.onSuccess { info ->
                 pendingPinProbe = info
+            }
+        }
+    }
+
+    fun requestSelfPair() {
+        val cfg = config ?: return
+        busy = true
+        scope.launch {
+            val res = withContext(Dispatchers.IO) {
+                runCatching { VaultApiClient(cfg).pairSelf() }
+            }
+            busy = false
+            res.onFailure { err ->
+                snackbarHostState.showSnackbar(err.message ?: "Pair device failed")
+            }.onSuccess { info ->
+                activeSelfPair = info
             }
         }
     }
@@ -293,7 +322,7 @@ private fun KeeLanScreen(
             refreshTick++
             when {
                 !queuedUri.isNullOrBlank() -> scope.launch { completeUriPairing(queuedUri) }
-                queuedPin -> startPinProbe()
+                queuedPin -> startPinProbe(pendingProbeIsRegister)
             }
         } else if (!queuedUri.isNullOrBlank() || queuedPin) {
             scope.launch {
@@ -457,6 +486,15 @@ private fun KeeLanScreen(
                     )
                 },
                 actions = {
+                    if (config != null && reachability == ServerReachability.REACHABLE) {
+                        FilledTonalButton(
+                            enabled = !busy,
+                            onClick = { requestSelfPair() },
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                        ) {
+                            Text("Pair", style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
                     TextButton(onClick = { showLogsDialog = true }) {
                         Text("Logs")
                     }
@@ -799,117 +837,233 @@ private fun KeeLanScreen(
                     }
                 }
 
-                ElevatedCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        modifier = Modifier.padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                // Segmented switcher: New user (self-register) vs Existing user (QR / PIN)
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        Text("Pair with QR code", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            "Scan the compact QR code shown by keelan-server (in logs, SSH, or pair-qr.png) with your phone camera and tap the link.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-
-                ElevatedCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        modifier = Modifier.padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Text("Pair with short PIN", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        OutlinedTextField(
-                            value = pinHostInput,
-                            onValueChange = {
-                                pinHostInput = it
-                                pinErrorMsg = null
-                            },
-                            label = { Text("Server (default port 8443)") },
-                            placeholder = { Text("hostname or IP address") },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                        )
-                        OutlinedTextField(
-                            value = pinField,
-                            onValueChange = { incoming ->
-                                val clean = incoming.text.uppercase().filter { it.isLetterOrDigit() }.take(8)
-                                val formatted = if (clean.length > 4) {
-                                    clean.substring(0, 4) + "-" + clean.substring(4)
-                                } else {
-                                    clean
-                                }
-                                pinField = TextFieldValue(formatted, selection = TextRange(formatted.length))
-                                pinErrorMsg = null
-                            },
-                            label = { Text("PIN (XXXX-XXXX)") },
-                            placeholder = { Text("XXXX-XXXX") },
-                            supportingText = {
-                                Text(
-                                    pinErrorMsg ?: "Auto-formatted as 4 + 4 characters",
-                                    color = if (pinErrorMsg != null) {
-                                        MaterialTheme.colorScheme.error
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
-                                )
-                            },
-                            isError = pinErrorMsg != null,
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                        )
-                        val pinReady = pinField.text.replace("-", "").length == 8
-                        Button(
-                            enabled = !busy && pinHostInput.isNotBlank() && pinReady,
-                            modifier = Modifier.fillMaxWidth(),
-                            onClick = {
-                                if (!hasLocalNetworkPermission(context)) {
+                        Surface(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable {
+                                    setupNewUserTab = true
                                     pinErrorMsg = null
-                                    pendingPinProbeAfterPerm = true
-                                    requestPermissionsIfNeeded(listOf(PERMISSION_LOCAL_NETWORK))
-                                    return@Button
-                                }
-                                startPinProbe()
-                            },
+                                },
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (setupNewUserTab) MaterialTheme.colorScheme.surface else Color.Transparent,
                         ) {
-                            Text(if (busy) "Connecting..." else "Continue with PIN")
+                            Text(
+                                "New user",
+                                modifier = Modifier.padding(vertical = 8.dp),
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = if (setupNewUserTab) FontWeight.SemiBold else FontWeight.Medium,
+                            )
+                        }
+                        Surface(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable {
+                                    setupNewUserTab = false
+                                    pinErrorMsg = null
+                                },
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (!setupNewUserTab) MaterialTheme.colorScheme.surface else Color.Transparent,
+                        ) {
+                            Text(
+                                "Existing user",
+                                modifier = Modifier.padding(vertical = 8.dp),
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = if (!setupNewUserTab) FontWeight.SemiBold else FontWeight.Medium,
+                            )
                         }
                     }
                 }
 
-                TextButton(
-                    onClick = { showUriPair = !showUriPair },
-                    modifier = Modifier.align(Alignment.CenterHorizontally),
-                ) {
-                    Text(if (showUriPair) "Hide URI paste" else "Or paste pairing URI")
-                }
-
-                if (showUriPair) {
+                if (setupNewUserTab) {
                     ElevatedCard(modifier = Modifier.fillMaxWidth()) {
                         Column(
-                            modifier = Modifier.padding(16.dp),
+                            modifier = Modifier.padding(18.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
+                            Text(
+                                "Create account on LAN server",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                "Register a new username directly on your server. Existing accounts remain protected.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                             OutlinedTextField(
-                                value = pairingUri,
-                                onValueChange = { pairingUri = it },
-                                label = { Text("Pairing URI (keelan://pair?...)") },
+                                value = pinHostInput,
+                                onValueChange = {
+                                    pinHostInput = it
+                                    pinErrorMsg = null
+                                },
+                                label = { Text("Server (default port 8443)") },
+                                placeholder = { Text("hostname or IP address") },
                                 modifier = Modifier.fillMaxWidth(),
-                                minLines = 2,
+                                singleLine = true,
+                            )
+                            OutlinedTextField(
+                                value = regUsernameInput,
+                                onValueChange = {
+                                    regUsernameInput = it
+                                    pinErrorMsg = null
+                                },
+                                label = { Text("Choose your username") },
+                                placeholder = { Text("e.g. alex") },
+                                supportingText = if (pinErrorMsg != null) {
+                                    { Text(pinErrorMsg!!, color = MaterialTheme.colorScheme.error) }
+                                } else {
+                                    null
+                                },
+                                isError = pinErrorMsg != null,
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true,
                             )
                             Button(
-                                enabled = !busy && pairingUri.isNotBlank(),
+                                enabled = !busy && pinHostInput.isNotBlank() && regUsernameInput.isNotBlank(),
                                 modifier = Modifier.fillMaxWidth(),
                                 onClick = {
                                     if (!hasLocalNetworkPermission(context)) {
-                                        pendingPairUriAfterPerm = pairingUri
+                                        pinErrorMsg = null
+                                        pendingProbeIsRegister = true
+                                        pendingPinProbeAfterPerm = true
                                         requestPermissionsIfNeeded(listOf(PERMISSION_LOCAL_NETWORK))
-                                    } else {
-                                        scope.launch { completeUriPairing(pairingUri) }
+                                        return@Button
                                     }
+                                    startPinProbe(isRegister = true)
                                 },
                             ) {
-                                Text("Connect & sync")
+                                Text(if (busy) "Connecting..." else "Register & connect")
+                            }
+                        }
+                    }
+                } else {
+                    ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier.padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text("Pair with QR code", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                "Scan the QR code from another paired device (Pair device) or server admin with your phone camera and tap the link.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+
+                    ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier.padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Text("Pair with short PIN", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            OutlinedTextField(
+                                value = pinHostInput,
+                                onValueChange = {
+                                    pinHostInput = it
+                                    pinErrorMsg = null
+                                },
+                                label = { Text("Server (default port 8443)") },
+                                placeholder = { Text("hostname or IP address") },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true,
+                            )
+                            OutlinedTextField(
+                                value = pinField,
+                                onValueChange = { incoming ->
+                                    val clean = incoming.text.uppercase().filter { it.isLetterOrDigit() }.take(8)
+                                    val formatted = if (clean.length > 4) {
+                                        clean.substring(0, 4) + "-" + clean.substring(4)
+                                    } else {
+                                        clean
+                                    }
+                                    pinField = TextFieldValue(formatted, selection = TextRange(formatted.length))
+                                    pinErrorMsg = null
+                                },
+                                label = { Text("PIN (XXXX-XXXX)") },
+                                placeholder = { Text("XXXX-XXXX") },
+                                supportingText = {
+                                    Text(
+                                        pinErrorMsg ?: "Auto-formatted as 4 + 4 characters",
+                                        color = if (pinErrorMsg != null) {
+                                            MaterialTheme.colorScheme.error
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                    )
+                                },
+                                isError = pinErrorMsg != null,
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true,
+                            )
+                            val pinReady = pinField.text.replace("-", "").length == 8
+                            Button(
+                                enabled = !busy && pinHostInput.isNotBlank() && pinReady,
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = {
+                                    if (!hasLocalNetworkPermission(context)) {
+                                        pinErrorMsg = null
+                                        pendingProbeIsRegister = false
+                                        pendingPinProbeAfterPerm = true
+                                        requestPermissionsIfNeeded(listOf(PERMISSION_LOCAL_NETWORK))
+                                        return@Button
+                                    }
+                                    startPinProbe(isRegister = false)
+                                },
+                            ) {
+                                Text(if (busy) "Connecting..." else "Continue with PIN")
+                            }
+                        }
+                    }
+
+                    TextButton(
+                        onClick = { showUriPair = !showUriPair },
+                        modifier = Modifier.align(Alignment.CenterHorizontally),
+                    ) {
+                        Text(if (showUriPair) "Hide URI paste" else "Or paste pairing URI")
+                    }
+
+                    if (showUriPair) {
+                        ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                OutlinedTextField(
+                                    value = pairingUri,
+                                    onValueChange = { pairingUri = it },
+                                    label = { Text("Pairing URI (keelan://pair?...)") },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    minLines = 2,
+                                )
+                                Button(
+                                    enabled = !busy && pairingUri.isNotBlank(),
+                                    modifier = Modifier.fillMaxWidth(),
+                                    onClick = {
+                                        if (!hasLocalNetworkPermission(context)) {
+                                            pendingPairUriAfterPerm = pairingUri
+                                            requestPermissionsIfNeeded(listOf(PERMISSION_LOCAL_NETWORK))
+                                        } else {
+                                            scope.launch { completeUriPairing(pairingUri) }
+                                        }
+                                    },
+                                ) {
+                                    Text("Connect & sync")
+                                }
                             }
                         }
                     }
@@ -920,8 +1074,9 @@ private fun KeeLanScreen(
         }
     }
 
-    // Server Verify Code dialog for Short PIN pairing
+    // Server Verify Code dialog for New User Registration or Short PIN pairing
     pendingPinProbe?.let { probed ->
+        val isReg = pendingProbeIsRegister
         AlertDialog(
             onDismissRequest = { pendingPinProbe = null },
             title = { Text("Verify server") },
@@ -939,7 +1094,8 @@ private fun KeeLanScreen(
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        "Server: ${probed.normalizedHost}",
+                        if (isReg) "Server: ${probed.normalizedHost} • User: ${regUsernameInput.trim()}"
+                        else "Server: ${probed.normalizedHost}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -950,12 +1106,17 @@ private fun KeeLanScreen(
                     enabled = !busy,
                     onClick = {
                         val pinToSend = pinField.text
+                        val userToReg = regUsernameInput.trim()
                         pendingPinProbe = null
                         busy = true
                         scope.launch {
                             val res = withContext(Dispatchers.IO) {
                                 runCatching {
-                                    val exchanged = VaultApiClient.exchangePin(probed, pinToSend)
+                                    val exchanged = if (isReg) {
+                                        VaultApiClient.registerUser(probed, userToReg)
+                                    } else {
+                                        VaultApiClient.exchangePin(probed, pinToSend)
+                                    }
                                     val newCfg = ServerConfig(
                                         host = probed.normalizedHost,
                                         fingerprint = exchanged.fingerprintHex,
@@ -968,16 +1129,21 @@ private fun KeeLanScreen(
                                     prefs.saveConfig(newCfg)
                                     SyncWorker.schedulePeriodicOnWifi(context)
                                     SyncWorker.scheduleOnWifi(context)
-                                    SyncLogger.log(context, "INFO", "pair", "Paired via PIN with ${newCfg.host}")
+                                    SyncLogger.log(
+                                        context,
+                                        "INFO",
+                                        if (isReg) "register" else "pair",
+                                        if (isReg) "Registered '$userToReg' on ${newCfg.host}" else "Paired via PIN with ${newCfg.host}",
+                                    )
                                     val reports = SyncEngine(context).syncAll()
                                     newCfg to reports
                                 }
                             }
                             busy = false
                             res.onFailure { err ->
-                                val msg = err.message ?: "PIN exchange failed"
+                                val msg = err.message ?: if (isReg) "Registration failed" else "PIN exchange failed"
                                 pinErrorMsg = msg
-                                SyncLogger.log(context, "ERR", "pair", msg)
+                                SyncLogger.log(context, "ERR", if (isReg) "register" else "pair", msg)
                                 snackbarHostState.showSnackbar(msg)
                             }.onSuccess { (newCfg, reports) ->
                                 config = newCfg
@@ -991,12 +1157,130 @@ private fun KeeLanScreen(
                         }
                     },
                 ) {
-                    Text("Confirm & pair")
+                    Text(if (isReg) "Confirm & register" else "Confirm & pair")
                 }
             },
             dismissButton = {
                 TextButton(onClick = { pendingPinProbe = null }) {
                     Text("Cancel", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            },
+        )
+    }
+
+    // Self-service Pair Device dialog (QR + 5-min PIN + Copy URI)
+    activeSelfPair?.let { info ->
+        val qrBitmap = remember(info.qrPngB64) {
+            if (info.qrPngB64.isBlank()) null
+            else runCatching {
+                val bytes = Base64.decode(info.qrPngB64, Base64.DEFAULT)
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+            }.getOrNull()
+        }
+        var remainingSec by remember(info.expiresAt) { mutableIntStateOf(300) }
+        LaunchedEffect(info.expiresAt) {
+            val expMillis = runCatching { java.time.Instant.parse(info.expiresAt).toEpochMilli() }.getOrNull()
+            if (expMillis != null) {
+                while (true) {
+                    val rem = ((expMillis - System.currentTimeMillis()) / 1000L).toInt().coerceAtLeast(0)
+                    remainingSec = rem
+                    if (rem == 0) break
+                    kotlinx.coroutines.delay(1000L)
+                }
+            }
+        }
+        AlertDialog(
+            onDismissRequest = { activeSelfPair = null },
+            title = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Pair device — ${info.user}", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        if (remainingSec == 0) "Expired" else "%d:%02d".format(remainingSec / 60, remainingSec % 60),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontFamily = FontFamily.Monospace,
+                        color = if (remainingSec == 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    if (qrBitmap != null) {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = Color.White,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        ) {
+                            Image(
+                                bitmap = qrBitmap,
+                                contentDescription = "Pairing QR code",
+                                filterQuality = FilterQuality.None,
+                                modifier = Modifier
+                                    .padding(10.dp)
+                                    .size(180.dp),
+                            )
+                        }
+                    }
+                    if (info.pin.isNotBlank()) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(10.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Text(
+                                    "SINGLE-USE PIN",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    info.pin,
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                                Text(
+                                    "${info.host} • Verify: ${info.verifyCode}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontFamily = FontFamily.Monospace,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                    if (info.pairUri.isNotBlank()) {
+                        FilledTonalButton(
+                            onClick = {
+                                val cm = context.getSystemService(ClipboardManager::class.java)
+                                cm?.setPrimaryClip(ClipData.newPlainText("KeeLan pairing URI", info.pairUri))
+                                scope.launch { snackbarHostState.showSnackbar("Pairing URI copied") }
+                            },
+                        ) {
+                            Text("Copy URI")
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = { activeSelfPair = null }) {
+                    Text("Close")
+                }
+            },
+            dismissButton = {
+                TextButton(enabled = !busy, onClick = { requestSelfPair() }) {
+                    Text("New PIN")
                 }
             },
         )

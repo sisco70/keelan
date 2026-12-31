@@ -24,7 +24,11 @@ type pinRecord struct {
 	Attempts  int       `json:"attempts"`
 }
 
-// PinManager manages single-use, short-lived per-user pairing PINs stored in configDir/pair.pin.
+type pinsFile struct {
+	Pins map[string]pinRecord `json:"pins"` // username -> active single-use PIN
+}
+
+// PinManager manages concurrent per-user single-use pairing PINs stored in configDir/pair.pin.
 type PinManager struct {
 	path string
 	mu   sync.Mutex
@@ -35,37 +39,39 @@ func NewPinManager(configDir string) *PinManager {
 	return &PinManager{path: filepath.Join(configDir, "pair.pin")}
 }
 
-// GenerateForUser creates a new 8-character single-use PIN (XXXX-XXXX) bound to a specific user.
+// GenerateForUser creates a new 8-character single-use PIN (XXXX-XXXX) bound to a specific user,
+// without disturbing active PINs issued for other users.
 func (pm *PinManager) GenerateForUser(user string, ttl time.Duration) (string, time.Time, error) {
 	if ttl <= 0 {
 		ttl = 5 * time.Minute
 	}
-	if strings.TrimSpace(user) == "" {
+	user = strings.TrimSpace(user)
+	if user == "" {
 		user = "default"
 	}
 	pin, err := randomPin()
 	if err != nil {
 		return "", time.Time{}, err
 	}
-	rec := pinRecord{
+
+	pm.mu.Lock()
+	defer pm.mu.Unlock()
+
+	pf := pm.loadLocked()
+	pf.Pins[user] = pinRecord{
 		User:      user,
 		PIN:       pin,
 		ExpiresAt: time.Now().UTC().Add(ttl),
 		Attempts:  0,
 	}
-	pm.mu.Lock()
-	defer pm.mu.Unlock()
-	if err := os.MkdirAll(filepath.Dir(pm.path), 0o700); err != nil {
+	if err := pm.saveLocked(pf); err != nil {
 		return "", time.Time{}, err
 	}
-	b, _ := json.Marshal(rec)
-	if err := os.WriteFile(pm.path, b, 0o600); err != nil {
-		return "", time.Time{}, err
-	}
-	return pin, rec.ExpiresAt, nil
+	return pin, pf.Pins[user].ExpiresAt, nil
 }
 
-// Consume validates a submitted PIN in constant time and returns the bound username.
+// Consume validates a submitted PIN in constant time against all active user PINs
+// and returns the bound username on match, immediately revoking that PIN.
 func (pm *PinManager) Consume(submitted string) (string, error) {
 	norm := normalizePin(submitted)
 	if len(norm) != 8 {
@@ -75,38 +81,78 @@ func (pm *PinManager) Consume(submitted string) (string, error) {
 	pm.mu.Lock()
 	defer pm.mu.Unlock()
 
-	b, err := os.ReadFile(pm.path)
-	if err != nil {
-		return "", errors.New("no active pairing PIN (run 'keelan-server -pair-pin -user <name>' on server)")
-	}
-	var rec pinRecord
-	if err := json.Unmarshal(b, &rec); err != nil {
-		_ = os.Remove(pm.path)
-		return "", errors.New("corrupted pairing PIN")
-	}
-	if time.Now().UTC().After(rec.ExpiresAt) {
-		_ = os.Remove(pm.path)
-		return "", errors.New("pairing PIN expired")
+	pf := pm.loadLocked()
+	if len(pf.Pins) == 0 {
+		return "", errors.New("no active pairing PIN")
 	}
 
-	expected := normalizePin(rec.PIN)
-	if subtle.ConstantTimeCompare([]byte(norm), []byte(expected)) != 1 {
+	matchedUser := ""
+	for u, rec := range pf.Pins {
+		expected := normalizePin(rec.PIN)
+		if len(expected) == len(norm) && subtle.ConstantTimeCompare([]byte(norm), []byte(expected)) == 1 {
+			matchedUser = u
+		}
+	}
+
+	if matchedUser != "" {
+		delete(pf.Pins, matchedUser)
+		_ = pm.saveLocked(pf)
+		return matchedUser, nil
+	}
+
+	// Increment failed attempt counter across active PINs and revoke any exceeding maxPinAttempts.
+	revokedAny := false
+	for u, rec := range pf.Pins {
 		rec.Attempts++
 		if rec.Attempts >= maxPinAttempts {
-			_ = os.Remove(pm.path)
-			return "", errors.New("too many failed PIN attempts; PIN revoked")
+			delete(pf.Pins, u)
+			revokedAny = true
+		} else {
+			pf.Pins[u] = rec
 		}
-		nb, _ := json.Marshal(rec)
-		_ = os.WriteFile(pm.path, nb, 0o600)
-		return "", errors.New("invalid PIN")
 	}
+	_ = pm.saveLocked(pf)
+	if revokedAny && len(pf.Pins) == 0 {
+		return "", errors.New("too many failed PIN attempts; PIN revoked")
+	}
+	return "", errors.New("invalid PIN")
+}
 
-	// Single-use: remove immediately on success.
-	_ = os.Remove(pm.path)
-	if rec.User == "" {
-		return "default", nil
+func (pm *PinManager) loadLocked() pinsFile {
+	pf := pinsFile{Pins: make(map[string]pinRecord)}
+	b, err := os.ReadFile(pm.path)
+	if err != nil {
+		return pf
 	}
-	return rec.User, nil
+	if err := json.Unmarshal(b, &pf); err != nil || pf.Pins == nil {
+		pf.Pins = make(map[string]pinRecord)
+	}
+	now := time.Now().UTC()
+	for u, rec := range pf.Pins {
+		if now.After(rec.ExpiresAt) {
+			delete(pf.Pins, u)
+		}
+	}
+	return pf
+}
+
+func (pm *PinManager) saveLocked(pf pinsFile) error {
+	if len(pf.Pins) == 0 {
+		_ = os.Remove(pm.path)
+		return nil
+	}
+	if err := os.MkdirAll(filepath.Dir(pm.path), 0o700); err != nil {
+		return err
+	}
+	b, err := json.Marshal(pf)
+	if err != nil {
+		return err
+	}
+	tmp := pm.path + ".tmp"
+	if err := os.WriteFile(tmp, b, 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmp, pm.path)
 }
 
 // randomPin generates a cryptographically random 8-character PIN formatted as XXXX-XXXX.

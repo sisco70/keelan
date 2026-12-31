@@ -1,6 +1,14 @@
 # CHANGELOG
 
 
+### 0.4.0
+- Added **Open LAN Registration** (`POST /v1/register`, enabled by default via `KP_ALLOW_REGISTER=true`) for brand-new usernames with case-insensitive uniqueness (`409 Conflict` for existing accounts), per-IP rate limiting, and `KP_MAX_USERS` cap.
+- Added **Self-Service Device Pairing** (`POST /v1/me/pair`) with concurrent per-user `PinManager` and **Pair device** live QR + 5-minute PIN countdown modal in both **Desktop (`keelan-ui`)** and **Android** clients, plus clean **New user / Existing user** onboarding tabs.
+- Added optional **Server Admin Web UI** (`/admin`, opt-in via `KP_ADMIN_PASSWORD`) embedded in `keelan-server` (`go:embed`, zero external assets) with rate-limited login, `HttpOnly; Secure; SameSite=Strict` sessions, anti-CSRF checks, persistent Open Registration toggle, user storage overview, Recovery PIN/QR, token revocation, and user deletion.
+- Added automatic LAN IPv4 / CIDR subnet detection in `keelan-server` and interactive 1-command Linux server installer (`server/install-server.sh`) with SHA-256 verification, custom `--host`/`--subnet` flags, hardened `systemd` unit, upgrades, and `--uninstall`.
+- Added automated multi-arch (`linux/amd64`, `linux/arm64`) Docker image publishing to **GitHub Container Registry** (`ghcr.io/sisco70/keelan-server:latest`) in `.github/workflows/release.yml`, Gradle CI caching, and silenced the harmless `libandroidx.graphics.path.so` strip notice in `android/app/build.gradle.kts`.
+- Rewrote `README.md` with clear separation of the 3 server installation channels (Docker Compose, Synology Container Manager GUI, Linux `install-server.sh`), client/server uninstall instructions, and updated `docs/ARCHITECTURE.md`.
+
 ### 0.3.2
 - Fixed duplicate macOS Dock icons when running the background daemon: renamed the bundled macOS daemon binary inside `KeeLan.app/Contents/MacOS/` from `keelan` to `keelan-daemon` (avoiding a case-insensitive APFS filename collision with the `KeeLan` GUI executable), added `ProcessType=Background` to the LaunchAgent plist, and auto-reloaded updated LaunchAgents on startup.
 - Persisted **Stop daemon** across macOS reboots (`launchctl unload -w`).

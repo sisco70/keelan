@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KeeLan Server Admin</title>
+  <style>
+    :root {
+      --bg: #f6f7f6; --surface: #ffffff; --surface-var: #ecefed;
+      --border: #d8ddd9; --fg: #181c1a; --muted: #5f6963;
+      --primary: #2e7d32; --on-primary: #ffffff;
+      --primary-container: #dcedc8; --on-primary-container: #1b5e20;
+      --brand: #2e7d32; --error: #c62828; --error-bg: #ffebee;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #111413; --surface: #1a1f1d; --surface-var: #242b28;
+        --border: #323b37; --fg: #edf1ee; --muted: #9aa69f;
+        --primary: #66bb6a; --on-primary: #0b2c12;
+        --primary-container: #1f4428; --on-primary-container: #c8e6c9;
+        --brand: #6cac4d; --error: #ef9a9a; --error-bg: #461c1c;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--bg); color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Ubuntu, sans-serif;
+      font-size: 14px; line-height: 1.45;
+    }
+    .wrap { max-width: 680px; margin: 0 auto; padding: 24px 16px 48px; }
+    .login-wrap { max-width: 360px; margin: 12vh auto 0; padding: 0 16px; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 18px; padding: 18px;
+    }
+    .hero-card {
+      background: color-mix(in srgb, var(--primary-container) 35%, var(--surface));
+      border: 1.5px solid color-mix(in srgb, var(--primary) 50%, transparent);
+      border-radius: 18px; padding: 18px;
+    }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .stack { display: flex; flex-direction: column; gap: 14px; }
+    .brand { font-size: 20px; font-weight: 700; color: var(--brand); letter-spacing: -0.4px; }
+    .badge {
+      font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px;
+      background: var(--primary-container); color: var(--on-primary-container);
+    }
+    .muted { font-size: 12px; color: var(--muted); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+    .err { font-size: 12px; color: var(--error); }
+    .hidden { display: none !important; }
+    .divider { height: 1px; background: var(--border); opacity: 0.7; }
+    .btn {
+      border: none; border-radius: 999px; cursor: pointer;
+      padding: 8px 14px; font-size: 12.5px; font-weight: 600;
+    }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: var(--on-primary); }
+    .btn-tonal { background: var(--primary-container); color: var(--on-primary-container); }
+    .btn-text { background: transparent; color: var(--muted); padding: 6px 10px; border-radius: 8px; }
+    .btn-text:hover { background: var(--surface-var); color: var(--fg); }
+    .btn-danger { background: transparent; color: var(--error); padding: 6px 10px; border-radius: 8px; }
+    .btn-danger:hover { background: var(--error-bg); }
+    .btn-off { background: var(--surface-var); color: var(--muted); }
+    input[type="password"], input[type="text"] {
+      width: 100%; padding: 10px 12px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--bg); color: var(--fg); font-size: 13px;
+    }
+    input:focus { outline: 2px solid var(--primary); border-color: transparent; }
+    .user-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+      padding: 10px 12px; border-radius: 12px; background: var(--bg); border: 1px solid var(--border);
+    }
+    .user-actions { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+    .meta-strip { display: flex; flex-wrap: wrap; gap: 6px 18px; padding-top: 10px; border-top: 1px solid color-mix(in srgb, var(--primary) 22%, transparent); }
+    .backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 50;
+      display: flex; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal {
+      width: 100%; max-width: 390px; background: var(--surface);
+      border: 1px solid var(--border); border-radius: 20px; padding: 18px;
+      box-shadow: 0 18px 42px rgba(0,0,0,0.4);
+    }
+    .qr-box {
+      background: #ffffff; padding: 12px; border-radius: 14px;
+      border: 1px solid var(--border); align-self: center;
+    }
+    .qr-box img { width: 180px; height: 180px; display: block; image-rendering: pixelated; }
+    .pin-box {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 12px;
+      padding: 10px 12px; text-align: center;
+    }
+    .pin-val {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 22px; font-weight: 700; letter-spacing: 1.5px; color: var(--primary);
+    }
+    .toast {
+      position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+      background: var(--fg); color: var(--bg); padding: 9px 16px;
+      border-radius: 999px; font-size: 12.5px; font-weight: 500; z-index: 60;
+    }
+  </style>
+</head>
+<body>
+  <div id="loginView" class="login-wrap hidden">
+    <form id="loginForm" class="card stack">
+      <div style="text-align:center;">
+        <div class="brand">KeeLan Server Admin</div>
+      </div>
+      <div class="stack" style="gap:6px;">
+        <label for="pwdIn" class="muted">Admin password</label>
+        <input id="pwdIn" type="password" autocomplete="current-password" required />
+      </div>
+      <div id="loginErr" class="err hidden"></div>
+      <button type="submit" class="btn btn-primary" style="width:100%;">Sign in</button>
+    </form>
+  </div>
+
+  <div id="dashView" class="wrap stack hidden">
+    <div class="row" style="padding-bottom:10px;border-bottom:1px solid var(--border);">
+      <div class="row" style="gap:8px;">
+        <span class="brand">KeeLan</span>
+        <span class="badge">Server Admin</span>
+        <span id="srvVer" class="muted mono"></span>
+      </div>
+      <button id="logoutBtn" class="btn btn-text">Sign out</button>
+    </div>
+
+    <div class="hero-card stack" style="gap:12px;">
+      <div class="row">
+        <div style="flex:1;min-width:220px;">
+          <div style="font-weight:700;">Open LAN Registration (new users only)</div>
+          <div class="muted" style="margin-top:2px;">Allows new users on the LAN to register themselves. Existing accounts are never overwritten.</div>
+        </div>
+        <button id="regToggleBtn" class="btn btn-primary">ON</button>
+      </div>
+      <div id="metaStrip" class="meta-strip mono muted"></div>
+    </div>
+
+    <div class="card stack">
+      <div class="row">
+        <span id="usersHeader" class="muted" style="font-weight:700;text-transform:uppercase;letter-spacing:0.6px;">Users</span>
+        <span class="muted">Vault contents remain zero-knowledge</span>
+      </div>
+      <div id="usersList" class="stack" style="gap:8px;"></div>
+      <div class="divider"></div>
+      <form id="addUserForm" class="row" style="flex-wrap:nowrap;">
+        <input id="newUserIn" type="text" placeholder="Optional: pre-create username..." autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" />
+        <button type="submit" class="btn btn-primary" style="white-space:nowrap;">Add user</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="modalRoot"></div>
+  <div id="toast" class="toast hidden"></div>
+
+  <script>
+    const API_HEADERS = { "Content-Type": "application/json", "X-Requested-With": "keelan-admin" };
+    let currentStatus = null;
+    let pinTimer = null;
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(window._toastT);
+      window._toastT = setTimeout(() => el.classList.add("hidden"), 2800);
+    }
+
+    async function api(method, path, body) {
+      const opts = { method, headers: API_HEADERS, credentials: "same-origin" };
+      if (body !== undefined) opts.body = JSON.stringify(body);
+      const res = await fetch(path, opts);
+      if (res.status === 401) {
+        showLogin();
+        throw new Error("Unauthorized");
+      }
+      if (res.status === 204) return null;
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+      return data;
+    }
+
+    function showLogin(msg) {
+      document.getElementById("dashView").classList.add("hidden");
+      document.getElementById("loginView").classList.remove("hidden");
+      const err = document.getElementById("loginErr");
+      if (msg) { err.textContent = msg; err.classList.remove("hidden"); }
+      else { err.classList.add("hidden"); }
+      document.getElementById("pwdIn").focus();
+    }
+
+    function showDash() {
+      document.getElementById("loginView").classList.add("hidden");
+      document.getElementById("dashView").classList.remove("hidden");
+    }
+
+    function fmtSize(bytes) {
+      if (!bytes) return "0 KB";
+      return Math.ceil(bytes / 1024) + " KB";
+    }
+
+    function clearEl(el) {
+      while (el.firstChild) el.removeChild(el.firstChild);
+    }
+
+    function renderStatus(st) {
+      currentStatus = st;
+      showDash();
+      document.getElementById("srvVer").textContent = st.version ? ("v" + st.version.replace(/^v/, "")) : "";
+      const regBtn = document.getElementById("regToggleBtn");
+      regBtn.textContent = st.allow_register ? "ON" : "OFF";
+      regBtn.className = st.allow_register ? "btn btn-primary" : "btn btn-off";
+
+      const meta = document.getElementById("metaStrip");
+      clearEl(meta);
+      const items = [
+        "Host: " + (st.host || "-"),
+        "Subnet: " + (st.subnet || "-"),
+        "Verify: " + (st.verify_code || "-"),
+        "Users: " + st.users.length + (st.max_users > 0 ? (" / " + st.max_users) : "")
+      ];
+      for (const txt of items) {
+        const s = document.createElement("span");
+        s.textContent = txt;
+        meta.appendChild(s);
+      }
+
+      document.getElementById("usersHeader").textContent = "Users (" + st.users.length + ")";
+      const list = document.getElementById("usersList");
+      clearEl(list);
+      if (st.users.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "muted";
+        empty.textContent = "No users registered yet.";
+        list.appendChild(empty);
+        return;
+      }
+
+      for (const u of st.users) {
+        const row = document.createElement("div");
+        row.className = "user-row";
+
+        const info = document.createElement("div");
+        const nameEl = document.createElement("div");
+        nameEl.style.fontWeight = "600";
+        nameEl.textContent = u.name;
+        const subEl = document.createElement("div");
+        subEl.className = "muted mono";
+        subEl.textContent = u.vaults_count + (u.vaults_count === 1 ? " vault" : " vaults") + " • " + fmtSize(u.total_bytes);
+        info.appendChild(nameEl);
+        info.appendChild(subEl);
+
+        const actions = document.createElement("div");
+        actions.className = "user-actions";
+
+        const pairBtn = document.createElement("button");
+        pairBtn.className = "btn btn-tonal";
+        pairBtn.textContent = "Recovery PIN";
+        pairBtn.onclick = () => pairUser(u.name);
+
+        const revBtn = document.createElement("button");
+        revBtn.className = "btn btn-text";
+        revBtn.textContent = "Revoke";
+        revBtn.onclick = () => confirmAction("Revoke token for " + u.name + "?", "All devices for " + u.name + " will be disconnected immediately and will need to pair again.", "Revoke", () => rotateUser(u.name));
+
+        const delBtn = document.createElement("button");
+        delBtn.className = "btn btn-danger";
+        delBtn.textContent = "Delete";
+        delBtn.onclick = () => confirmAction("Delete user " + u.name + "?", "Removes " + u.name + " from server access immediately. Existing vault files on disk are not deleted.", "Delete", () => deleteUser(u.name));
+
+        actions.appendChild(pairBtn);
+        actions.appendChild(revBtn);
+        actions.appendChild(delBtn);
+
+        row.appendChild(info);
+        row.appendChild(actions);
+        list.appendChild(row);
+      }
+    }
+
+    function closeModal() {
+      if (pinTimer) { clearInterval(pinTimer); pinTimer = null; }
+      clearEl(document.getElementById("modalRoot"));
+    }
+
+    function confirmAction(title, body, confirmLabel, onConfirm) {
+      closeModal();
+      const root = document.getElementById("modalRoot");
+      const bd = document.createElement("div");
+      bd.className = "backdrop";
+      bd.onclick = (e) => { if (e.target === bd) closeModal(); };
+
+      const modal = document.createElement("div");
+      modal.className = "modal stack";
+      const h = document.createElement("div");
+      h.style.fontWeight = "700"; h.style.fontSize = "15px";
+      h.textContent = title;
+      const p = document.createElement("div");
+      p.className = "muted"; p.textContent = body;
+
+      const foot = document.createElement("div");
+      foot.className = "row"; foot.style.justifyContent = "flex-end";
+      const cancel = document.createElement("button");
+      cancel.className = "btn btn-text"; cancel.textContent = "Cancel"; cancel.onclick = closeModal;
+      const ok = document.createElement("button");
+      ok.className = "btn btn-primary"; ok.textContent = confirmLabel;
+      ok.onclick = () => { closeModal(); onConfirm(); };
+      foot.appendChild(cancel); foot.appendChild(ok);
+
+      modal.appendChild(h); modal.appendChild(p); modal.appendChild(foot);
+      bd.appendChild(modal);
+      root.appendChild(bd);
+    }
+
+    function showPairModal(pair, notice) {
+      closeModal();
+      const root = document.getElementById("modalRoot");
+      const bd = document.createElement("div");
+      bd.className = "backdrop";
+      bd.onclick = (e) => { if (e.target === bd) closeModal(); };
+
+      const modal = document.createElement("div");
+      modal.className = "modal stack";
+
+      const top = document.createElement("div");
+      top.className = "row";
+      const h = document.createElement("div");
+      h.style.fontWeight = "700"; h.style.fontSize = "15px";
+      h.textContent = "Pair device — " + pair.user;
+      const cd = document.createElement("span");
+      cd.className = "muted mono";
+      top.appendChild(h); top.appendChild(cd);
+      modal.appendChild(top);
+
+      if (notice) {
+        const n = document.createElement("div");
+        n.className = "muted"; n.style.color = "var(--primary)"; n.style.fontWeight = "600";
+        n.textContent = notice;
+        modal.appendChild(n);
+      }
+
+      if (pair.qr_png_b64) {
+        const qrBox = document.createElement("div");
+        qrBox.className = "qr-box";
+        const img = document.createElement("img");
+        img.src = "data:image/png;base64," + pair.qr_png_b64;
+        img.alt = "Pairing QR code";
+        qrBox.appendChild(img);
+        modal.appendChild(qrBox);
+      }
+
+      if (pair.pin) {
+        const pb = document.createElement("div");
+        pb.className = "pin-box";
+        const lbl = document.createElement("div");
+        lbl.className = "muted"; lbl.style.fontSize = "11px"; lbl.textContent = "SINGLE-USE PIN";
+        const val = document.createElement("div");
+        val.className = "pin-val"; val.textContent = pair.pin;
+        const sub = document.createElement("div");
+        sub.className = "muted mono"; sub.style.marginTop = "4px";
+        sub.textContent = "Server: " + (pair.host || "") + " • Verify: " + (pair.verify_code || "");
+        pb.appendChild(lbl); pb.appendChild(val); pb.appendChild(sub);
+        modal.appendChild(pb);
+      }
+
+      const foot = document.createElement("div");
+      foot.className = "row";
+      if (pair.pair_uri) {
+        const cp = document.createElement("button");
+        cp.className = "btn btn-tonal"; cp.textContent = "Copy URI";
+        cp.onclick = async () => {
+          try { await navigator.clipboard.writeText(pair.pair_uri); showToast("Pairing URI copied"); }
+          catch (_) { showToast("Copy failed"); }
+        };
+        foot.appendChild(cp);
+      } else {
+        foot.appendChild(document.createElement("span"));
+      }
+      const right = document.createElement("div");
+      right.className = "row"; right.style.gap = "6px";
+      const regen = document.createElement("button");
+      regen.className = "btn btn-text"; regen.textContent = "New PIN";
+      regen.onclick = () => pairUser(pair.user);
+      const cls = document.createElement("button");
+      cls.className = "btn btn-primary"; cls.textContent = "Close"; cls.onclick = closeModal;
+      right.appendChild(regen); right.appendChild(cls);
+      foot.appendChild(right);
+      modal.appendChild(foot);
+
+      bd.appendChild(modal);
+      root.appendChild(bd);
+
+      if (pair.expires_at) {
+        const expMs = Date.parse(pair.expires_at);
+        const tick = () => {
+          const rem = Math.max(0, Math.floor((expMs - Date.now()) / 1000));
+          if (rem === 0) {
+            cd.textContent = "Expired";
+            cd.style.color = "var(--error)";
+            clearInterval(pinTimer); pinTimer = null;
+          } else {
+            cd.textContent = Math.floor(rem / 60) + ":" + String(rem % 60).padStart(2, "0");
+          }
+        };
+        tick();
+        pinTimer = setInterval(tick, 1000);
+      }
+    }
+
+    async function refresh() {
+      const st = await api("GET", "/admin/api/status");
+      renderStatus(st);
+    }
+
+    async function pairUser(name) {
+      try {
+        const pair = await api("POST", "/admin/api/users/" + encodeURIComponent(name) + "/pair");
+        showPairModal(pair, "");
+      } catch (e) { showToast(e.message); }
+    }
+
+    async function rotateUser(name) {
+      try {
+        const pair = await api("POST", "/admin/api/users/" + encodeURIComponent(name) + "/rotate-token");
+        showPairModal(pair, "Token revoked for " + name);
+      } catch (e) { showToast(e.message); }
+    }
+
+    async function deleteUser(name) {
+      try {
+        await api("DELETE", "/admin/api/users/" + encodeURIComponent(name));
+        showToast("Deleted user " + name);
+        await refresh();
+      } catch (e) { showToast(e.message); }
+    }
+
+    document.getElementById("loginForm").onsubmit = async (e) => {
+      e.preventDefault();
+      const pwd = document.getElementById("pwdIn").value;
+      try {
+        const res = await fetch("/admin/api/login", {
+          method: "POST",
+          headers: API_HEADERS,
+          credentials: "same-origin",
+          body: JSON.stringify({ password: pwd })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) { showLogin(data.error || "Invalid password"); return; }
+        document.getElementById("pwdIn").value = "";
+        await refresh();
+      } catch (err) {
+        showLogin(err.message);
+      }
+    };
+
+    document.getElementById("logoutBtn").onclick = async () => {
+      await fetch("/admin/api/logout", { method: "POST", headers: API_HEADERS, credentials: "same-origin" }).catch(() => {});
+      showLogin();
+    };
+
+    document.getElementById("regToggleBtn").onclick = async () => {
+      if (!currentStatus) return;
+      try {
+        await api("POST", "/admin/api/settings", { allow_register: !currentStatus.allow_register });
+        await refresh();
+      } catch (e) { showToast(e.message); }
+    };
+
+    document.getElementById("addUserForm").onsubmit = async (e) => {
+      e.preventDefault();
+      const inp = document.getElementById("newUserIn");
+      const name = inp.value.trim();
+      if (!name) return;
+      try {
+        const pair = await api("POST", "/admin/api/users", { name });
+        inp.value = "";
+        await refresh();
+        showPairModal(pair, "User " + pair.user + " created");
+      } catch (e) { showToast(e.message); }
+    };
+
+    refresh().catch(() => showLogin());
+  </script>
+</body>
+</html>

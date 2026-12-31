@@ -40,6 +40,16 @@ data class PinExchangeResult(
     val fingerprintHex: String,
 )
 
+data class SelfPairInfo(
+    val user: String,
+    val pin: String,
+    val expiresAt: String,
+    val verifyCode: String,
+    val host: String,
+    val pairUri: String,
+    val qrPngB64: String,
+)
+
 /** Canonical metadata for a single database on `keelan-server`. */
 data class RemoteMeta(
     val id: String,
@@ -81,6 +91,33 @@ class VaultApiClient(
         return runCatching {
             client.newCall(req).execute().use { it.isSuccessful }
         }.getOrDefault(false)
+    }
+
+    /**
+     * Issues a fresh 5-minute single-use PIN and QR code (PNG base64) for the authenticated user.
+     */
+    fun pairSelf(): SelfPairInfo {
+        val req = authBuilder("$baseUrl/v1/me/pair")
+            .post("".toRequestBody("application/json".toMediaType()))
+            .build()
+        client.newCall(req).execute().use { resp ->
+            val text = resp.body.string()
+            if (!resp.isSuccessful) {
+                val errMsg = runCatching { JSONObject(text).optString("error") }.getOrNull()
+                    ?.ifBlank { null } ?: "HTTP ${resp.code}"
+                error("Pair device failed: $errMsg")
+            }
+            val obj = JSONObject(text)
+            return SelfPairInfo(
+                user = obj.optString("user", ""),
+                pin = obj.optString("pin", ""),
+                expiresAt = obj.optString("expires_at", ""),
+                verifyCode = obj.optString("verify_code", ""),
+                host = obj.optString("host", ""),
+                pairUri = obj.optString("pair_uri", ""),
+                qrPngB64 = obj.optString("qr_png_b64", ""),
+            )
+        }
     }
 
     /** Returns all database IDs available on the server for the authenticated user. */
@@ -264,6 +301,35 @@ class VaultApiClient(
                 verifyCode = CryptoPrefs.formatVerifyCode(capturedFp),
                 certDerBase64 = Base64.encodeToString(der, Base64.NO_WRAP),
             )
+        }
+
+        /**
+         * Registers a brand-new username on keelan-server over a strictly pinned TLS 1.3 connection.
+         * Existing usernames are rejected with 409 Conflict.
+         */
+        fun registerUser(probed: ProbedServerCert, username: String): PinExchangeResult {
+            val cli = buildPinnedClient(probed.certDerBase64, connectTimeoutMs = 2000L, readTimeoutMs = 5000L)
+            val body = JSONObject().put("user", username.trim()).toString()
+                .toRequestBody("application/json".toMediaType())
+            val req = Request.Builder()
+                .url("https://${probed.normalizedHost}/v1/register")
+                .post(body)
+                .build()
+
+            cli.newCall(req).execute().use { resp ->
+                val text = resp.body.string()
+                if (!resp.isSuccessful) {
+                    val errMsg = runCatching { JSONObject(text).optString("error") }.getOrNull()
+                        ?.ifBlank { null } ?: "HTTP ${resp.code}"
+                    error(errMsg)
+                }
+                val obj = JSONObject(text)
+                return PinExchangeResult(
+                    token = obj.getString("token"),
+                    subnet = obj.optString("subnet", ""),
+                    fingerprintHex = obj.optString("fingerprint", probed.fingerprintHex),
+                )
+            }
         }
 
         /**

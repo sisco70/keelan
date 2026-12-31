@@ -10,7 +10,12 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
+	"sync"
+	"time"
+
+	qrcode "github.com/skip2/go-qrcode"
 
 	"keelan/server/internal/store"
 	"keelan/server/internal/users"
@@ -18,14 +23,26 @@ import (
 
 type ctxKey string
 
-const ctxUserKey ctxKey = "kp_user"
+const (
+	ctxUserKey          ctxKey = "kp_user"
+	maxRegistrationsIP         = 3
+	registerRateWindow         = time.Hour
+)
 
-// PairConfig holds server metadata needed for certificate fetch and PIN exchange endpoints.
+// PairConfig holds server metadata needed for certificate fetch, PIN exchange,
+// open LAN registration, and optional /admin Web UI.
 type PairConfig struct {
-	CertDER     []byte
-	Fingerprint string
-	Subnet      string
-	PinManager  *PinManager
+	Version        string
+	ConfigDir      string
+	CertDER        []byte
+	Fingerprint    string
+	FingerprintB64 string
+	AdvertiseHost  string
+	Subnet         string
+	PinManager     *PinManager
+	AdminPassword  string
+	AllowRegister  bool
+	MaxUsers       int
 }
 
 // Server wraps the multi-user authenticated HTTP handler for the KeeLan v1 API.
@@ -34,7 +51,12 @@ type Server struct {
 	users     *users.Manager
 	maxBodyMB int64
 	pair      *PairConfig
+	adminWeb  *adminWeb
 	mux       *http.ServeMux
+
+	regMu         sync.Mutex
+	allowRegister bool
+	regHits       map[string][]time.Time // client IP -> timestamps within registerRateWindow
 }
 
 // NewServer constructs a multi-user isolated HTTP handler for KeeLan.
@@ -46,12 +68,23 @@ func NewServer(ms *store.MultiStore, um *users.Manager, maxBodyMB int64, pair ..
 	if len(pair) > 0 {
 		pc = pair[0]
 	}
+	allowReg := false
+	var adm *adminWeb
+	if pc != nil {
+		allowReg = loadSettingsAllowRegister(pc.ConfigDir, pc.AllowRegister)
+		if strings.TrimSpace(pc.AdminPassword) != "" {
+			adm = newAdminWeb(pc.AdminPassword)
+		}
+	}
 	s := &Server{
-		stores:    ms,
-		users:     um,
-		maxBodyMB: maxBodyMB,
-		pair:      pc,
-		mux:       http.NewServeMux(),
+		stores:        ms,
+		users:         um,
+		maxBodyMB:     maxBodyMB,
+		pair:          pc,
+		adminWeb:      adm,
+		mux:           http.NewServeMux(),
+		allowRegister: allowReg,
+		regHits:       make(map[string][]time.Time),
 	}
 	s.routes()
 	return s
@@ -62,11 +95,15 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.mux.ServeHTTP(w, r)
 }
 
-// routes registers all unauthenticated bootstrap/health endpoints and authenticated vault endpoints.
+// routes registers all unauthenticated bootstrap/health endpoints, authenticated vault endpoints,
+// and (when KP_ADMIN_PASSWORD is set) the opt-in /admin Web UI.
 func (s *Server) routes() {
 	s.mux.HandleFunc("GET /v1/health", s.handleHealth)
 	s.mux.HandleFunc("GET /v1/cert", s.handleGetCert)
 	s.mux.HandleFunc("POST /v1/pair/exchange", s.handlePairExchange)
+	s.mux.HandleFunc("POST /v1/register", s.handleRegister)
+	s.mux.HandleFunc("GET /v1/me", s.withAuth(s.handleMe))
+	s.mux.HandleFunc("POST /v1/me/pair", s.withAuth(s.handleMePair))
 	s.mux.HandleFunc("GET /v1/vaults", s.withAuth(s.handleListVaults))
 	s.mux.HandleFunc("GET /v1/vaults/{id}/meta", s.withAuth(s.handleGetMeta))
 	s.mux.HandleFunc("GET /v1/vaults/{id}", s.withAuth(s.handleGetVault))
@@ -75,6 +112,9 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("POST /v1/vaults/{id}/conflicts", s.withAuth(s.handlePostConflict))
 	s.mux.HandleFunc("GET /v1/vaults/{id}/conflicts/{name}", s.withAuth(s.handleGetConflict))
 	s.mux.HandleFunc("DELETE /v1/vaults/{id}/conflicts/{name}", s.withAuth(s.handleDeleteConflict))
+	if s.adminWeb != nil {
+		s.registerAdminWebRoutes()
+	}
 }
 
 // withAuth enforces Bearer token authentication and attaches the resolved username to the request context.
@@ -108,8 +148,9 @@ func (s *Server) storeFor(r *http.Request) (*store.Store, error) {
 // handleHealth returns a lightweight unauthenticated liveness response for clients and Docker healthchecks.
 func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
-		"ok":      true,
-		"version": "1",
+		"ok":             true,
+		"version":        "1",
+		"allow_register": s.isRegisterAllowed(),
 	})
 }
 
@@ -320,6 +361,159 @@ func (s *Server) handleDeleteConflict(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) isRegisterAllowed() bool {
+	s.regMu.Lock()
+	defer s.regMu.Unlock()
+	return s.allowRegister
+}
+
+func (s *Server) setRegisterAllowed(allow bool) error {
+	var cfgDir string
+	if s.pair != nil {
+		cfgDir = s.pair.ConfigDir
+	}
+	if err := saveSettingsAllowRegister(cfgDir, allow); err != nil {
+		return err
+	}
+	s.regMu.Lock()
+	s.allowRegister = allow
+	s.regMu.Unlock()
+	return nil
+}
+
+func (s *Server) allowRegisterRate(ip string) bool {
+	s.regMu.Lock()
+	defer s.regMu.Unlock()
+	now := time.Now()
+	cutoff := now.Add(-registerRateWindow)
+	var kept []time.Time
+	for _, ts := range s.regHits[ip] {
+		if ts.After(cutoff) {
+			kept = append(kept, ts)
+		}
+	}
+	if len(kept) >= maxRegistrationsIP {
+		s.regHits[ip] = kept
+		return false
+	}
+	s.regHits[ip] = append(kept, now)
+	return true
+}
+
+// handleRegister allows self-registration for NEW usernames only when Open LAN Registration is enabled.
+// Existing usernames always return 409 Conflict (case-insensitive) so existing accounts remain protected.
+func (s *Server) handleRegister(w http.ResponseWriter, r *http.Request) {
+	if s.pair == nil || !s.isRegisterAllowed() {
+		writeJSONError(w, http.StatusForbidden, "new user registration is disabled on this server")
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 4096)
+	var req struct {
+		User string `json:"user"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSONError(w, http.StatusBadRequest, "invalid json body")
+		return
+	}
+	username := strings.TrimSpace(req.User)
+	if err := users.ValidateUsername(username); err != nil {
+		writeJSONError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if !s.allowRegisterRate(clientIP(r)) {
+		writeJSONError(w, http.StatusTooManyRequests, "registration rate limit exceeded; try again later")
+		return
+	}
+	tok, err := s.users.AddUserWithLimit(username, s.pair.MaxUsers)
+	if err != nil {
+		s.writeUserError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]any{
+		"user":         username,
+		"token":        tok,
+		"subnet":       s.pair.Subnet,
+		"fingerprint":  s.pair.Fingerprint,
+		"cert_der_b64": base64.StdEncoding.EncodeToString(s.pair.CertDER),
+	})
+}
+
+func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
+	user, _ := r.Context().Value(ctxUserKey).(string)
+	writeJSON(w, http.StatusOK, map[string]any{
+		"user": user,
+	})
+}
+
+func (s *Server) handleMePair(w http.ResponseWriter, r *http.Request) {
+	user, _ := r.Context().Value(ctxUserKey).(string)
+	tok, err := s.users.GetToken(user)
+	if err != nil {
+		s.writeUserError(w, err)
+		return
+	}
+	payload, err := s.buildPairPayload(user, tok)
+	if err != nil {
+		writeJSONError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, payload)
+}
+
+func (s *Server) buildPairPayload(username, token string) (map[string]any, error) {
+	out := map[string]any{
+		"user": username,
+	}
+	if s.pair == nil {
+		return out, nil
+	}
+	if s.pair.PinManager != nil {
+		pin, exp, err := s.pair.PinManager.GenerateForUser(username, 5*time.Minute)
+		if err != nil {
+			return nil, fmt.Errorf("generate pin: %w", err)
+		}
+		out["pin"] = pin
+		out["expires_at"] = exp.UTC().Format(time.RFC3339)
+	}
+	fpUp := strings.ToUpper(s.pair.Fingerprint)
+	if len(fpUp) >= 8 {
+		out["verify_code"] = fpUp[:4] + "-" + fpUp[4:8]
+	}
+	if s.pair.AdvertiseHost != "" {
+		out["host"] = s.pair.AdvertiseHost
+	}
+	if s.pair.AdvertiseHost != "" && s.pair.FingerprintB64 != "" {
+		q := url.Values{}
+		q.Set("h", s.pair.AdvertiseHost)
+		q.Set("f", s.pair.FingerprintB64)
+		q.Set("t", token)
+		if s.pair.Subnet != "" {
+			q.Set("s", s.pair.Subnet)
+		}
+		pairURI := "keelan://pair?" + q.Encode()
+		out["pair_uri"] = pairURI
+		if png, err := qrcode.Encode(pairURI, qrcode.Low, 256); err == nil {
+			out["qr_png_b64"] = base64.StdEncoding.EncodeToString(png)
+		}
+	}
+	return out, nil
+}
+
+func (s *Server) writeUserError(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, users.ErrInvalidUser):
+		writeJSONError(w, http.StatusBadRequest, err.Error())
+	case errors.Is(err, users.ErrUserExists):
+		writeJSONError(w, http.StatusConflict, "user already exists — use Pair device from an existing device")
+	case errors.Is(err, users.ErrUserNotFound):
+		writeJSONError(w, http.StatusNotFound, err.Error())
+	case errors.Is(err, users.ErrMaxUsers):
+		writeJSONError(w, http.StatusForbidden, err.Error())
+	default:
+		writeJSONError(w, http.StatusInternalServerError, err.Error())
+	}
 }
 
 func (s *Server) writeStoreError(w http.ResponseWriter, err error) {

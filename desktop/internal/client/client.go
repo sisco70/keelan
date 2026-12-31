@@ -395,3 +395,97 @@ func ExchangePIN(ctx context.Context, host, expectedFingerprint, pin string) (*P
 	}
 	return &out, nil
 }
+
+// Register creates a brand-new user account on keelan-server (when Open LAN Registration is enabled)
+// over a certificate-pinned TLS 1.3 connection. Existing usernames are rejected with 409 Conflict.
+func Register(ctx context.Context, host, expectedFingerprint, username string) (*PairExchangeResult, error) {
+	cli := New(host, expectedFingerprint, "", 5*time.Second)
+	payload, _ := json.Marshal(map[string]string{"user": strings.TrimSpace(username)})
+	req, err := cli.newRequest(ctx, http.MethodPost, "/v1/register", bytes.NewReader(payload))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := cli.http.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer closeQuietly(resp.Body)
+	if resp.StatusCode != http.StatusCreated && resp.StatusCode != http.StatusOK {
+		return nil, decodeAPIError(resp)
+	}
+	var out PairExchangeResult
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// MeInfo holds the authenticated user's identity returned by GET /v1/me.
+type MeInfo struct {
+	User string `json:"user"`
+}
+
+// PairInfo holds a newly generated PIN, compact URI, and QR PNG (base64) for pairing another device.
+type PairInfo struct {
+	User       string `json:"user"`
+	PIN        string `json:"pin"`
+	ExpiresAt  string `json:"expires_at"`
+	VerifyCode string `json:"verify_code"`
+	Host       string `json:"host"`
+	PairURI    string `json:"pair_uri"`
+	QRPngB64   string `json:"qr_png_b64"`
+}
+
+func decodeAPIError(resp *http.Response) error {
+	var body struct {
+		Error string `json:"error"`
+	}
+	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
+	if json.Unmarshal(raw, &body) == nil && body.Error != "" {
+		return errors.New(body.Error)
+	}
+	return fmt.Errorf("HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(raw)))
+}
+
+// Me returns the authenticated user's identity.
+func (c *Client) Me(ctx context.Context) (MeInfo, error) {
+	req, err := c.newRequest(ctx, http.MethodGet, "/v1/me", nil)
+	if err != nil {
+		return MeInfo{}, err
+	}
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return MeInfo{}, err
+	}
+	defer closeQuietly(resp.Body)
+	if resp.StatusCode != http.StatusOK {
+		return MeInfo{}, decodeAPIError(resp)
+	}
+	var out MeInfo
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+		return MeInfo{}, err
+	}
+	return out, nil
+}
+
+// PairSelf issues a fresh 5-minute PIN and QR code for the authenticated user's own account.
+func (c *Client) PairSelf(ctx context.Context) (PairInfo, error) {
+	req, err := c.newRequest(ctx, http.MethodPost, "/v1/me/pair", nil)
+	if err != nil {
+		return PairInfo{}, err
+	}
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return PairInfo{}, err
+	}
+	defer closeQuietly(resp.Body)
+	if resp.StatusCode != http.StatusOK {
+		return PairInfo{}, decodeAPIError(resp)
+	}
+	var out PairInfo
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+		return PairInfo{}, err
+	}
+	return out, nil
+}

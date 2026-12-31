@@ -21,6 +21,7 @@ var (
 	ErrInvalidUser  = errors.New("invalid username (use 1-32 alphanumeric, '-', '_')")
 	ErrUserExists   = errors.New("user already exists")
 	ErrUserNotFound = errors.New("user not found")
+	ErrMaxUsers     = errors.New("maximum number of users reached")
 	validUserRe     = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_-]{0,31}$`)
 )
 
@@ -29,8 +30,7 @@ type usersFile struct {
 }
 
 // Manager stores and authenticates per-user bearer tokens in configDir/users.json.
-// Automatically reloads when modified on disk so `docker exec keelan-server /keelan-server -add-user`
-// takes effect immediately without restarting the server.
+// Automatically reloads when modified on disk so CLI commands take effect without restarting.
 type Manager struct {
 	path      string
 	mu        sync.Mutex
@@ -54,7 +54,7 @@ func ValidateUsername(name string) error {
 	return nil
 }
 
-// EnsureDefaultUser ensures at least one user exists (creating defaultUser if users.json is empty).
+// EnsureDefaultUser ensures defaultUser exists (creating it if missing, or updating its token if overrideToken is set).
 func (m *Manager) EnsureDefaultUser(defaultUser, overrideToken string) (string, error) {
 	if strings.TrimSpace(defaultUser) == "" {
 		defaultUser = "default"
@@ -95,8 +95,13 @@ func (m *Manager) EnsureDefaultUser(defaultUser, overrideToken string) (string, 
 	return tok, nil
 }
 
-// AddUser creates a new isolated user with a fresh 192-bit bearer token.
+// AddUser creates a new isolated user with a fresh 192-bit bearer token (case-insensitive uniqueness).
 func (m *Manager) AddUser(name string) (string, error) {
+	return m.AddUserWithLimit(name, 0)
+}
+
+// AddUserWithLimit creates a new isolated user enforcing case-insensitive uniqueness and an optional maxUsers cap.
+func (m *Manager) AddUserWithLimit(name string, maxUsers int) (string, error) {
 	if err := ValidateUsername(name); err != nil {
 		return "", err
 	}
@@ -105,8 +110,54 @@ func (m *Manager) AddUser(name string) (string, error) {
 	if err := m.reloadLocked(); err != nil {
 		return "", err
 	}
-	if _, exists := m.cached[name]; exists {
-		return "", ErrUserExists
+	for existing := range m.cached {
+		if strings.EqualFold(existing, name) {
+			return "", ErrUserExists
+		}
+	}
+	if maxUsers > 0 && len(m.cached) >= maxUsers {
+		return "", ErrMaxUsers
+	}
+	tok, err := generateToken()
+	if err != nil {
+		return "", err
+	}
+	m.cached[name] = tok
+	if err := m.saveLocked(); err != nil {
+		return "", err
+	}
+	return tok, nil
+}
+
+// DeleteUser removes a user from users.json.
+func (m *Manager) DeleteUser(name string) error {
+	if err := ValidateUsername(name); err != nil {
+		return err
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if err := m.reloadLocked(); err != nil {
+		return err
+	}
+	if _, ok := m.cached[name]; !ok {
+		return ErrUserNotFound
+	}
+	delete(m.cached, name)
+	return m.saveLocked()
+}
+
+// RotateToken revokes an existing user's bearer token and generates a fresh 192-bit token.
+func (m *Manager) RotateToken(name string) (string, error) {
+	if err := ValidateUsername(name); err != nil {
+		return "", err
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if err := m.reloadLocked(); err != nil {
+		return "", err
+	}
+	if _, ok := m.cached[name]; !ok {
+		return "", ErrUserNotFound
 	}
 	tok, err := generateToken()
 	if err != nil {
